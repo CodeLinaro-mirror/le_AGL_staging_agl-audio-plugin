@@ -24,6 +24,7 @@
 
 #include "userdata.h"
 #include "router.h"
+#include "snd_card_utils.h"
 
  /* ZONES ("driver", "passenger1"...) */
 typedef struct {

@@ -1,0 +1,883 @@
+/***
+snd_card_utils.c -- providing ucm support for agl-audio-plugin
+
+Copyright (c) 2016, The Linux Foundation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of The Linux Foundation nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+***/
+
+#include "classify.h"
+#include "node.h"
+#include "router.h"
+#include "snd_card_utils.h"
+#include <pulsecore/pulsecore-config.h>	/* required for "module.h" */
+#include <pulsecore/module.h>
+#include <alsa/use-case.h> /* for UCM */
+
+#define DEFAULT_SINK_USECASE "HiFi"
+#define DEFAULT_SOURCE_USECASE "Record"
+
+/*************************************************************************/
+/*                  STATIC STRUCTURE DECLARATIONS                        */
+/*************************************************************************/
+static agl_audio_sink_prop_node *sink_prop_list_head = NULL;
+static agl_audio_source_prop_node *source_prop_list_head = NULL;
+static agl_snd_card_utils_hooks pa_hooks;
+static char current_use_case_verb[128] = SND_USE_CASE_VERB_INACTIVE;
+static bool current_use_case_verb_active = false;
+
+
+/*************************************************************************/
+/*                  STATIC FUNCTION DECLARATIONS                         */
+/*************************************************************************/
+static int agl_snd_utils_find_node_type (struct userdata *u, pa_proplist *pl, agl_node_type *ret_node_type)
+{
+	const char *role;
+	int err = 0;
+
+	pa_assert (u);
+	pa_assert (pl);
+	pa_assert (ret_node_type);
+
+	role = pa_proplist_gets (pl, PA_PROP_MEDIA_ROLE);
+
+	pa_log_info("Media Role from property is %s", role);
+
+	if (!role)
+		*ret_node_type = agl_node_type_unknown;
+	else if (!strncmp (role, "abstract", strlen("abstract")))
+		err = -PA_ERR_INVALID;
+	else if (!strncmp (role, "radio", strlen("radio")))
+		*ret_node_type = agl_radio;
+	else if (!strncmp (role, "music", strlen("music")))
+		*ret_node_type = agl_player;
+	else if (!strncmp (role, "navi", strlen("navi")))
+		*ret_node_type = agl_navigator;
+	else if (!strncmp (role, "game", strlen("game")))
+		*ret_node_type = agl_game;
+	else if (!strncmp (role, "browser", strlen("browser")))
+		*ret_node_type = agl_browser;
+	else if (!strncmp (role, "camera", strlen("camera")))
+		*ret_node_type = agl_camera;
+	else if (!strncmp (role, "phone", strlen("phone")))
+		*ret_node_type = agl_phone;
+	else if (!strncmp (role, "alert", strlen("alert")))
+		*ret_node_type = agl_alert;
+	else if (!strncmp (role, "event", strlen("event")))
+		*ret_node_type = agl_event;
+	else if (!strncmp (role, "system", strlen("system")))
+		*ret_node_type = agl_system;
+	else
+		*ret_node_type = agl_player;
+
+	return err;
+}
+
+static pa_hook_result_t agl_snd_card_utils_sink_input_put_cb (void *hook_data,
+                                  void *call_data,
+                                  void *slot_data)
+{
+	const char *ucm_verb;
+	agl_node_type node_type;
+	agl_router *router;
+	agl_rtgroup *rtg;
+	int err = 0;
+
+	pa_log_info("Callback received for sink_input_put");
+	pa_sink_input *data = (pa_sink_input *)call_data;
+	struct userdata *u = (struct userdata *)slot_data;
+	pa_assert_se (router = u->router);
+
+	/* Using media role property to find node type to find sink name */
+	err = agl_snd_utils_find_node_type(u, data->proplist, &node_type);
+	if (err < 0)
+	{
+		pa_log_info("Invalid node type.");
+		goto sink_input_put_end;
+	}
+
+	pa_log_info("Node type is %s", agl_node_type_str(node_type));
+
+	if (node_type == agl_node_type_unknown){
+		ucm_verb = DEFAULT_SINK_USECASE;
+	}
+	else{
+		/* Find sink name using routing group name */
+		rtg = pa_hashmap_get (router->rtgroups.input, agl_node_type_str(node_type));
+		if (!rtg){
+			pa_log_info("Unable to find routing group from media role");
+			goto sink_input_put_end;
+		}
+
+		ucm_verb = agl_snd_card_utils_get_ucm_verb_from_sink_name(rtg->node->paname);
+
+		if (!ucm_verb){
+			pa_log_info("Unable to find UCM verb with sink name %s", rtg->node->paname);
+			goto sink_input_put_end;
+		}
+	}
+
+	/* If the current use-case verb is used but not active, the routing path should already */
+	/* be active. The active boolean is used to help deinitialize routing when use-cases are */
+	/* running concurrently. */
+	if (!current_use_case_verb_active && (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb)))){
+		current_use_case_verb_active = true;
+	}
+	else{
+		/* If there are no use-cases running, simply enable a verb */
+		if (!strncmp(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE))){
+			err = snd_use_case_set(u->ucm_mgr, "_verb", ucm_verb);
+			if (err < 0){
+				pa_log_info("UCM Verb %s failed to set and returned err=%d",
+					ucm_verb, err);
+				goto sink_input_put_end;
+			}
+			strncpy(current_use_case_verb, ucm_verb, strlen(ucm_verb));
+			current_use_case_verb_active = true;
+			pa_log_info("UCM Verb %s set", ucm_verb);
+		}
+
+		/* If the verb is already being used */
+		else if (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
+			pa_log_info("Current verb %s already active", ucm_verb);
+		}
+
+		/* If there is already a verb active and another use-case needs mixer controls */
+		else{
+			err = snd_use_case_set(u->ucm_mgr, "_enamod", ucm_verb);
+			if (err < 0){
+				pa_log_info("UCM Modifier %s failed to set and returned err=%d",
+					ucm_verb, err);
+				goto sink_input_put_end;
+			}
+			pa_log_info("UCM Modifier %s set", ucm_verb);
+		}
+	}
+
+sink_input_put_end:
+	return PA_HOOK_OK;
+}
+
+static pa_hook_result_t agl_snd_card_utils_sink_input_unlink_cb (void *hook_data,
+                                  void *call_data,
+                                  void *slot_data)
+{
+	const char *ucm_verb;
+	const char **ucm_mod_list;
+	agl_node_type node_type;
+	agl_router *router;
+	agl_rtgroup *rtg;
+	int ucm_mod_list_size, err = 0;
+
+	pa_log_info("Callback received for sink_input_unlink");
+	pa_sink_input *data = (pa_sink_input *)call_data;
+	struct userdata *u = (struct userdata *)slot_data;
+	pa_assert_se (router = u->router);
+
+	if (!strncmp(current_use_case_verb,
+		SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE))){
+		pa_log_info("Use Case verb already Inactive");
+		goto sink_input_unlink_end;
+	}
+
+	/* Using media role property to find node type to find sink name */
+	err = agl_snd_utils_find_node_type(u, data->proplist, &node_type);
+	if (err < 0)
+	{
+		pa_log_info("Invalid node type.");
+		goto sink_input_unlink_end;
+	}
+
+	pa_log_info("Node type is %s", agl_node_type_str(node_type));
+
+	if (node_type == agl_node_type_unknown){
+		ucm_verb = DEFAULT_SINK_USECASE;
+	}
+	else{
+		/* Find sink name using routing group name */
+		rtg = pa_hashmap_get (router->rtgroups.input, agl_node_type_str(node_type));
+		if (!rtg){
+			pa_log_info("Unable to find routing group from media role");
+			goto sink_input_unlink_end;
+		}
+
+		ucm_verb = agl_snd_card_utils_get_ucm_verb_from_sink_name(rtg->node->paname);
+
+		if (!ucm_verb){
+			pa_log_info("Unable to find UCM verb with sink name %s", rtg->node->paname);
+			goto sink_input_unlink_end;
+		}
+	}
+
+	ucm_mod_list_size = snd_use_case_get_list(u->ucm_mgr,
+		"_enamods", &ucm_mod_list);
+	pa_log_info("UCM Modifier List size is %d", ucm_mod_list_size);
+
+	err = snd_use_case_free_list(ucm_mod_list, ucm_mod_list_size);
+	if (err < 0){
+		pa_log_info("Failed to free UCM Modifer list");
+	}
+
+	/* If the current use-case verb is being disabled but a modifier is still running, */
+	/* queue the verb disable on the next unlink callback */
+	if ((ucm_mod_list_size > 0) &&
+		!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
+		current_use_case_verb_active = false;
+	}
+
+	/* If there are modifiers running and the current use-case is not being disabled, */
+	/* try and disable the modifier. */
+	else if (ucm_mod_list_size > 0){
+		err = snd_use_case_set(u->ucm_mgr, "_dismod", ucm_verb);
+		if (err < 0){
+			pa_log_info("UCM Modifier %s failed to set and returned err=%d",
+				ucm_verb, err);
+			goto sink_input_unlink_end;
+		}
+
+		/* If this is the last modifier and current verb is not active, make current verb inactive */
+		if ((ucm_mod_list_size == 1) && !current_use_case_verb_active){
+			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+			if (err < 0){
+				pa_log_info("UCM Verb %s failed to set and returned err=%d",
+					SND_USE_CASE_VERB_INACTIVE, err);
+				goto sink_input_unlink_end;
+			}
+
+			strncpy(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE));
+			pa_log_info("UCM Verb %s set to Inactive", ucm_verb);
+
+		}
+	}
+
+	/* If there are no concurrent use-cases running */
+	else{
+		if (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
+			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+			if (err < 0){
+				pa_log_info("UCM Verb %s failed to set and returned err=%d",
+					SND_USE_CASE_VERB_INACTIVE, err);
+				goto sink_input_unlink_end;
+			}
+			strncpy(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE));
+			current_use_case_verb_active = false;
+			pa_log_info("UCM Verb %s set to Inactive",
+				ucm_verb);
+		}
+		else{
+			pa_log_info("UCM Verb %s is not current active use-case %s", ucm_verb, current_use_case_verb);
+			goto sink_input_unlink_end;
+		}
+	}
+
+sink_input_unlink_end:
+	return PA_HOOK_OK;
+}
+
+static pa_hook_result_t agl_snd_card_utils_source_output_put_cb (void *hook_data,
+                                  void *call_data,
+                                  void *slot_data)
+{
+	const char *ucm_verb;
+	agl_node_type node_type;
+	agl_router *router;
+	agl_rtgroup *rtg;
+	int err = 0;
+
+	pa_log_info("Callback received for source_output_put");
+	pa_source_output *data = (pa_source_output *)call_data;
+	struct userdata *u = (struct userdata *)slot_data;
+
+	pa_assert_se (router = u->router);
+
+	/* Using media role property to find node type to find sink name */
+	err = agl_snd_utils_find_node_type(u, data->proplist, &node_type);
+	if (err < 0)
+	{
+		pa_log_info("Invalid node type.");
+		goto source_output_put_end;
+	}
+
+	pa_log_info("Node type is %s", agl_node_type_str(node_type));
+
+	if (node_type == agl_node_type_unknown){
+		ucm_verb = DEFAULT_SOURCE_USECASE;
+	}
+	else{
+		/* Find source name based on routing group name */
+		rtg = pa_hashmap_get (router->rtgroups.input, agl_node_type_str(node_type));
+		if (!rtg){
+			pa_log_info("Unable to find routing group from media role");
+			goto source_output_put_end;
+		}
+
+		ucm_verb = agl_snd_card_utils_get_ucm_verb_from_source_name(rtg->node->paname);
+
+		if (!ucm_verb){
+			pa_log_info("Unable to find UCM verb with source name %s", rtg->node->paname);
+			goto source_output_put_end;
+		}
+	}
+
+	/* If the current use-case verb is used but not active, the routing path should already */
+	/* be active. The active boolean is used to help deinitialize routing when use-cases are */
+	/* running concurrently. */
+	if (!current_use_case_verb_active && (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb)))){
+		current_use_case_verb_active = true;
+	}
+	else{
+		/* If there are no use-cases running, simply enable a verb */
+		if (!strncmp(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE))){
+			err = snd_use_case_set(u->ucm_mgr, "_verb", ucm_verb);
+			if (err < 0){
+				pa_log_info("UCM Verb %s failed to set and returned err=%d",
+					ucm_verb, err);
+				goto source_output_put_end;
+			}
+			strncpy(current_use_case_verb, ucm_verb, strlen(ucm_verb));
+			current_use_case_verb_active = true;
+			pa_log_info("UCM Verb %s set", ucm_verb);
+		}
+
+		/* If the verb is already being used */
+		else if (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
+			pa_log_info("Current verb %s already active",
+				ucm_verb);
+		}
+
+		/* If there is already a verb active and another use-case needs mixer controls */
+		else{
+			err = snd_use_case_set(u->ucm_mgr, "_enamod", ucm_verb);
+			if (err < 0){
+				pa_log_info("UCM Modifier %s failed to set and returned err=%d",
+					ucm_verb, err);
+				goto source_output_put_end;
+			}
+			pa_log_info("UCM Modifier %s set", ucm_verb);
+		}
+	}
+source_output_put_end:
+
+	return PA_HOOK_OK;
+}
+
+static pa_hook_result_t agl_snd_card_utils_source_output_unlink_cb (void *hook_data,
+                                  void *call_data,
+                                  void *slot_data)
+{
+	const char *ucm_verb;
+	const char **ucm_mod_list;
+	agl_node_type node_type;
+	agl_router *router;
+	agl_rtgroup *rtg;
+	int ucm_mod_list_size, err = 0;
+
+	pa_log_info("Callback received for source_output_unlink");
+	pa_source_output *data = (pa_source_output *)call_data;
+	struct userdata *u = (struct userdata *)slot_data;
+	pa_assert_se (router = u->router);
+
+	if (!strncmp(current_use_case_verb,
+		SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE))){
+		pa_log_info("Use Case verb already Inactive");
+		goto source_output_unlink_end;
+	}
+
+	/* Using media role property to find node type to find sink name */
+	err = agl_snd_utils_find_node_type(u, data->proplist, &node_type);
+	if (err < 0)
+	{
+		pa_log_info("Invalid node type.");
+		goto source_output_unlink_end;
+	}
+
+	pa_log_info("Node type is %s", agl_node_type_str(node_type));
+
+	if (node_type == agl_node_type_unknown){
+		ucm_verb = DEFAULT_SOURCE_USECASE;
+	}
+	else{
+		/* Find source name based on routing group name */
+		rtg = pa_hashmap_get (router->rtgroups.input, agl_node_type_str(node_type));
+		if (!rtg){
+			pa_log_info("Unable to find routing group from media role");
+			goto source_output_unlink_end;
+		}
+
+		ucm_verb = agl_snd_card_utils_get_ucm_verb_from_source_name(rtg->node->paname);
+
+		if (!ucm_verb){
+			pa_log_info("Unable to find UCM verb with source name %s", rtg->node->paname);
+			goto source_output_unlink_end;
+		}
+	}
+
+	ucm_mod_list_size = snd_use_case_get_list(u->ucm_mgr,
+		"_enamods", &ucm_mod_list);
+	pa_log_info("UCM Modifier List size is %d", ucm_mod_list_size);
+
+	err = snd_use_case_free_list(ucm_mod_list, ucm_mod_list_size);
+	if (err < 0){
+		pa_log_info("Failed to free UCM Modifer list");
+	}
+
+	/* If the current use-case verb is being disabled but a modifier is still running, */
+	/* queue the verb disable on the next unlink callback */
+	if ((ucm_mod_list_size > 0) &&
+		!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
+		current_use_case_verb_active = false;
+	}
+
+	/* If there are modifiers running and the current use-case is not being disabled, */
+	/* try and disable the modifier. */
+	else if (ucm_mod_list_size > 0){
+		err = snd_use_case_set(u->ucm_mgr, "_dismod", ucm_verb);
+		if (err < 0){
+			pa_log_info("UCM Modifier %s failed to set and returned err=%d",
+				ucm_verb, err);
+			goto source_output_unlink_end;
+		}
+
+		/* If this is the last modifier and current verb is not active, make current verb inactive */
+		if ((ucm_mod_list_size == 1) && !current_use_case_verb_active){
+			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+			if (err < 0){
+				pa_log_info("UCM Verb %s failed to set and returned err=%d",
+					SND_USE_CASE_VERB_INACTIVE, err);
+				goto source_output_unlink_end;
+			}
+
+			strncpy(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE));
+			pa_log_info("UCM Verb %s set to Inactive",
+				ucm_verb);
+		}
+	}
+
+	/* If there are no concurrent use-cases running */
+	else{
+		if (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
+			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+			if (err < 0){
+				pa_log_info("UCM Verb %s failed to set and returned err=%d",
+					SND_USE_CASE_VERB_INACTIVE, err);
+				goto source_output_unlink_end;
+			}
+
+			strncpy(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE));
+			current_use_case_verb_active = false;
+			pa_log_info("UCM Verb %s set to Inactive",
+				ucm_verb);
+		}
+		else{
+			pa_log_info("UCM Verb %s is not current active use-case %s", ucm_verb, current_use_case_verb);
+			goto source_output_unlink_end;
+		}
+	}
+
+source_output_unlink_end:
+	return PA_HOOK_OK;
+}
+
+/*************************************************************************/
+/*                  FUNCTION DECLARATIONS                                */
+/*************************************************************************/
+
+int agl_snd_card_utils_init (struct userdata *u)
+{
+	int num_snd_cards, num_verbs, retry_cnt, i, err = 0;
+	bool snd_card_found = false;
+	char card_name[256] = "apq8096-adp-agave-snd-card";
+	const char **snd_card_list;
+	const char **verb_list;
+	agl_audio_sink_prop_node *sink_prop_node;
+	agl_audio_source_prop_node *source_prop_node;
+	pa_hook *hooks;
+
+	pa_assert (u);
+	pa_assert_se (hooks = u->core->hooks);
+
+	pa_hooks.sink_input_put = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_INPUT_PUT,
+		                      PA_HOOK_EARLY, agl_snd_card_utils_sink_input_put_cb, u);
+	pa_hooks.sink_input_unlink = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_INPUT_UNLINK,
+		                      (PA_HOOK_LATE + 1), agl_snd_card_utils_sink_input_unlink_cb, u);
+	pa_hooks.source_output_put = pa_hook_connect (hooks + PA_CORE_HOOK_SOURCE_OUTPUT_PUT,
+		                      PA_HOOK_EARLY, agl_snd_card_utils_source_output_put_cb, u);
+	pa_hooks.source_output_unlink = pa_hook_connect (hooks + PA_CORE_HOOK_SOURCE_OUTPUT_UNLINK,
+		                      (PA_HOOK_LATE + 1), agl_snd_card_utils_source_output_unlink_cb, u);
+
+	/* Try and find the proper sound card.  Retry five times before failing */
+	retry_cnt = 0;
+	while(!snd_card_found && (retry_cnt < 5)){
+		num_snd_cards = snd_use_case_get_list(NULL, NULL, &snd_card_list);
+		if (num_snd_cards < 0){
+			pa_log_info("No Sound Card Available");
+			goto end;
+		}
+
+		for (i = 0; i < num_snd_cards; i++){
+			if (snd_card_list[i] != NULL){
+			pa_log_info("Sound Card %s found", snd_card_list[i]);
+				if (!strncmp(snd_card_list[i], card_name, strlen(card_name))){
+					pa_log_info("Found %s", card_name);
+					snd_card_found = true;
+					break;
+				}
+			}
+		}
+
+		if (!snd_card_found){
+			retry_cnt++;
+			if (retry_cnt >= 5){
+				pa_log_info("Could not find sound card %s", card_name);
+				goto end;
+			}
+			err = snd_use_case_free_list(snd_card_list, num_snd_cards);
+			if (err < 0){
+				pa_log_info("Failed to free sound card list");
+				goto end;
+			}
+			pa_log_info("%s card not found. Sleeping for 50ms", card_name);
+			usleep(50000);
+		}
+	}
+
+	err = snd_use_case_mgr_open(&u->ucm_mgr, card_name);
+	if (err < 0){
+		pa_log_info("UCM not available for card %s", card_name);
+		goto end;
+	}
+
+	pa_log_info("UCM available for card %s", card_name);
+
+	/* get a list of all UCM verbs (profiles) for this card */
+	num_verbs = snd_use_case_verb_list(u->ucm_mgr, &verb_list);
+	if (num_verbs < 0){
+		pa_log("UCM verb list not found for %s", card_name);
+	}
+
+	for (i = 0; i < num_verbs; i++){
+		pa_log_info("UCM Verb %s found", verb_list[i]);
+	}
+
+	/* Create audio sinks from properties obtained from JSON config*/
+	sink_prop_node = sink_prop_list_head;
+	while (sink_prop_node != NULL)
+	{
+		agl_snd_card_utils_add_sink(u, sink_prop_node);
+		sink_prop_node = sink_prop_node->next;
+	}
+
+/* Create audio sources from properties obtained from JSON config*/
+source_prop_node = source_prop_list_head;
+while (source_prop_node != NULL)
+{
+	agl_snd_card_utils_add_source(u, source_prop_node);
+	source_prop_node = source_prop_node->next;
+}
+
+end:
+	return err;
+}
+
+int agl_snd_card_utils_done (struct userdata *u){
+	agl_audio_sink_prop_node *sink_prop_node;
+	agl_audio_source_prop_node *source_prop_node;
+	pa_core      *core;
+	pa_sink      *sink;
+	pa_source    *source;
+	int err = 0;
+
+	pa_log_info ("Closing agl_snd_card_utils");
+
+	/* Unload sinks */
+	sink_prop_node = sink_prop_list_head;
+	while (sink_prop_node != NULL)
+	{
+		if (u && (core = u->core)) {
+			if ((sink = pa_idxset_get_by_index (core->sinks, sink_prop_node->sink_index))){
+				if (sink->module){
+					pa_log_info ("unloading alsa sink '%s'", sink_prop_node->sink_prop.name);
+					pa_module_unload (sink->module, false);
+				}
+				else{
+					pa_log_info ("Unable to find module for sink '%s'", sink_prop_node->sink_prop.name);
+				}
+			}
+		}
+		sink_prop_node = sink_prop_node->next;
+		pa_xfree(sink_prop_list_head);
+		sink_prop_list_head = sink_prop_node;
+	}
+
+	/* Unload sources */
+	source_prop_node = source_prop_list_head;
+	while (source_prop_node != NULL)
+	{
+		if (u && (core = u->core)) {
+			if ((source = pa_idxset_get_by_index (core->sources, source_prop_node->source_index))){
+				if (source->module){
+					pa_log_info ("unloading alsa source '%s'", source_prop_node->source_prop.name);
+					pa_module_unload (source->module, false);
+				}
+				else{
+					pa_log_info ("Unable to find module for source '%s'", source_prop_node->source_prop.name);
+				}
+			}
+		}
+		source_prop_node = source_prop_node->next;
+		pa_xfree(source_prop_list_head);
+		source_prop_list_head = source_prop_node;
+	}
+
+	err = snd_use_case_mgr_close(u->ucm_mgr);
+	if (err < 0){
+		pa_log_info("UCM failed to close");
+	}
+	else{
+		pa_log_info("UCM closed");
+		u->ucm_mgr = NULL;
+	}
+
+	return err;
+}
+
+int agl_snd_card_utils_add_sink_prop (agl_audio_sink_prop *args) {
+	agl_audio_sink_prop_node *sink_node = sink_prop_list_head;
+
+	if (sink_node != NULL)
+	{
+		while (sink_node->next != NULL)
+		{
+			sink_node = sink_node->next;
+		}
+
+		sink_node->next = pa_xnew0 (agl_audio_sink_prop_node, 1);
+		sink_node = sink_node->next;
+	}
+	else
+	{
+		sink_node = pa_xnew0 (agl_audio_sink_prop_node, 1);
+		sink_prop_list_head = sink_node;
+	}
+
+	memcpy(sink_node, args, sizeof(agl_audio_sink_prop));
+	sink_node->sink_index = 0;
+	sink_node->next = NULL;
+
+	pa_log_info("Added sink with name %s\n", sink_node->sink_prop.name);
+	pa_log_info("Device %s\n", sink_node->sink_prop.device);
+	pa_log_info("UCM Verb %s\n", sink_node->sink_prop.ucm_verb);
+	pa_log_info("Number of Channels = %d\n", sink_node->sink_prop.num_channels);
+	pa_log_info("Sampling Rate = %d\n", sink_node->sink_prop.sampling_rate);
+	pa_log_info("Fragment Size = %d\n", sink_node->sink_prop.fragment_size);
+	pa_log_info("Fragment Count = %d\n", sink_node->sink_prop.fragment_count);
+	pa_log_info("Format %s\n", sink_node->sink_prop.format);
+
+	return 0;
+}
+
+int agl_snd_card_utils_add_source_prop (agl_audio_source_prop *args) {
+	agl_audio_source_prop_node *source_node = source_prop_list_head;
+
+	if (source_node != NULL)
+	{
+		while (source_node->next != NULL)
+		{
+			source_node = source_node->next;
+		}
+
+		source_node->next = pa_xnew0 (agl_audio_source_prop_node, 1);
+		source_node = source_node->next;
+	}
+	else
+	{
+		source_node = pa_xnew0 (agl_audio_source_prop_node, 1);
+		source_prop_list_head = source_node;
+	}
+
+	memcpy(source_node, args, sizeof(agl_audio_source_prop));
+	source_node->source_index = 0;
+	source_node->next = NULL;
+
+	pa_log_info("Added sink with name %s\n", source_node->source_prop.name);
+	pa_log_info("Device %s\n", source_node->source_prop.device);
+	pa_log_info("UCM Verb %s\n", source_node->source_prop.ucm_verb);
+	pa_log_info("Number of Channels = %d\n", source_node->source_prop.num_channels);
+	pa_log_info("Sampling Rate = %d\n", source_node->source_prop.sampling_rate);
+	pa_log_info("Fragment Size = %d\n", source_node->source_prop.fragment_size);
+	pa_log_info("Fragment Count = %d\n", source_node->source_prop.fragment_count);
+	pa_log_info("Format %s\n", source_node->source_prop.format);
+
+	return 0;
+}
+
+
+int agl_snd_card_utils_add_sink (struct userdata *u, agl_audio_sink_prop_node *sink_prop_node)
+{
+	pa_core      *core;
+	pa_module    *module;
+	pa_sink      *sink;
+	uint32_t      idx;
+	char args[512];
+	int err = 0;
+
+	pa_assert (u);
+	pa_assert_se (core = u->core);
+
+	snprintf (args, sizeof(args), "sink_name=%s " \
+		"device=%s " \
+		"channels=%d " \
+		"rate=%d " \
+		"fragment_size=%d " \
+		"fragments=%d " \
+		"format=%s " \
+		"tsched=0",
+		sink_prop_node->sink_prop.name, sink_prop_node->sink_prop.device,
+		sink_prop_node->sink_prop.num_channels, sink_prop_node->sink_prop.sampling_rate,
+		sink_prop_node->sink_prop.fragment_size, sink_prop_node->sink_prop.fragment_count,
+		sink_prop_node->sink_prop.format);
+
+	err = snd_use_case_set(u->ucm_mgr, "_verb", sink_prop_node->sink_prop.ucm_verb);
+	if (err < 0){
+		pa_log_info("UCM Verb %s failed to set and returned err=%d",
+			sink_prop_node->sink_prop.ucm_verb, err);
+		goto end;
+	}
+
+	module = pa_module_load(core, "module-alsa-sink", args);
+
+	if (!module){
+		pa_log ("failed to load alsa sink '%s'", sink_prop_node->sink_prop.name);
+		goto end;
+	} else {
+		PA_IDXSET_FOREACH(sink, core->sinks, idx){
+			if (sink->module && sink->module == module){
+				pa_log_info("created agl sink named '%s'", sink_prop_node->sink_prop.name);
+				sink_prop_node->sink_index = sink->index;
+				break;
+			}
+		}
+	}
+
+	err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+	if (err < 0){
+		pa_log_info("UCM Verb %s failed to set and returned err=%d",
+			SND_USE_CASE_VERB_INACTIVE, err);
+		goto end;
+	}
+
+end:
+	return err;
+}
+
+int agl_snd_card_utils_add_source (struct userdata *u, agl_audio_source_prop_node *source_prop_node)
+{
+	pa_core      *core;
+	pa_module    *module;
+	pa_source      *source;
+	uint32_t      idx;
+	char args[512];
+	int err = 0;
+
+	pa_assert (u);
+	pa_assert_se (core = u->core);
+
+	snprintf (args, sizeof(args), "source_name=%s " \
+		"device=%s " \
+		"channels=%d " \
+		"rate=%d " \
+		"fragment_size=%d " \
+		"fragments=%d " \
+		"format=%s " \
+		"tsched=0",
+		source_prop_node->source_prop.name, source_prop_node->source_prop.device,
+		source_prop_node->source_prop.num_channels, source_prop_node->source_prop.sampling_rate,
+		source_prop_node->source_prop.fragment_size, source_prop_node->source_prop.fragment_count,
+		source_prop_node->source_prop.format);
+
+	err = snd_use_case_set(u->ucm_mgr, "_verb", source_prop_node->source_prop.ucm_verb);
+	if (err < 0){
+		pa_log_info("UCM Verb %s failed to set and returned err=%d",
+			source_prop_node->source_prop.ucm_verb, err);
+		goto end;
+	}
+
+	module = pa_module_load(core, "module-alsa-source", args);
+
+	if (!module){
+		pa_log ("failed to load alsa source '%s'", source_prop_node->source_prop.name);
+		goto end;
+	} else {
+		PA_IDXSET_FOREACH(source, core->sources, idx){
+			if (source->module && source->module == module){
+				pa_log_info("created agl source named '%s'", source_prop_node->source_prop.name);
+				source_prop_node->source_index = source->index;
+				break;
+			}
+		}
+	}
+
+	err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+	if (err < 0){
+		pa_log_info("UCM Verb %s failed to set and returned err=%d",
+			SND_USE_CASE_VERB_INACTIVE, err);
+		goto end;
+	}
+
+end:
+	return err;
+}
+
+
+char *agl_snd_card_utils_get_ucm_verb_from_sink_name(const char *sink_name){
+	agl_audio_sink_prop_node *sink_prop_node = sink_prop_list_head;
+	char *ret_name = NULL;
+
+	while (sink_prop_node != NULL){
+		if (!strncmp(sink_name, sink_prop_node->sink_prop.name, strlen(sink_name))){
+			ret_name = sink_prop_node->sink_prop.ucm_verb;
+			break;
+		}
+		sink_prop_node = sink_prop_node->next;
+	}
+
+	return ret_name;
+}
+
+char *agl_snd_card_utils_get_ucm_verb_from_source_name(const char *source_name){
+	agl_audio_source_prop_node *source_prop_node = source_prop_list_head;
+	char *ret_name = NULL;
+
+	while (source_prop_node != NULL){
+		if (!strncmp(source_name, source_prop_node->source_prop.name, strlen(source_name))){
+			ret_name = source_prop_node->source_prop.ucm_verb;
+			break;
+		}
+		source_prop_node = source_prop_node->next;
+	}
+
+	return ret_name;
+}

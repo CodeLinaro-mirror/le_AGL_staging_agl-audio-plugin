@@ -168,6 +168,45 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 		agl_router_assign_class_priority (u, agl_node_type_from_str (class), priority);
 	}
 
+	 /* [audio_sinks] section */
+	sct = json_object_object_get (root, "audio_sinks");
+	if (!sct) return false;
+	len = json_object_array_length (sct);
+	for (i = 0; i < len; i++) {
+		agl_audio_sink_prop sink_prop;
+		memset (&sink_prop, 0 , sizeof(agl_audio_sink_prop));
+		elt = json_object_array_get_idx (sct, i);
+		 sink_prop.name = json_object_get_string (json_object_object_get (elt, "name"));
+		 sink_prop.device = json_object_get_string (json_object_object_get (elt, "device"));
+		 sink_prop.ucm_verb= json_object_get_string (json_object_object_get (elt, "ucm_verb"));
+		 sink_prop.num_channels= json_object_get_int (json_object_object_get (elt, "num_channels"));
+		 sink_prop.sampling_rate= json_object_get_int (json_object_object_get (elt, "sampling_rate"));
+		 sink_prop.fragment_size= json_object_get_int (json_object_object_get (elt, "fragment_size"));
+		 sink_prop.fragment_count= json_object_get_int (json_object_object_get (elt, "fragment_count"));
+		 sink_prop.format= json_object_get_string (json_object_object_get (elt, "format"));
+		agl_snd_card_utils_add_sink_prop (&sink_prop);
+	}
+
+	 /* [audio_sources] section */
+	sct = json_object_object_get (root, "audio_sources");
+	if (!sct) return false;
+	len = json_object_array_length (sct);
+	for (i = 0; i < len; i++) {
+		agl_audio_source_prop source_prop;
+		memset (&source_prop, 0 , sizeof(agl_audio_source_prop));
+		elt = json_object_array_get_idx (sct, i);
+		 source_prop.name = json_object_get_string (json_object_object_get (elt, "name"));
+		 source_prop.device = json_object_get_string (json_object_object_get (elt, "device"));
+		 source_prop.ucm_verb= json_object_get_string (json_object_object_get (elt, "ucm_verb"));
+		 source_prop.num_channels= json_object_get_int (json_object_object_get (elt, "num_channels"));
+		 source_prop.sampling_rate= json_object_get_int (json_object_object_get (elt, "sampling_rate"));
+		 source_prop.fragment_size= json_object_get_int (json_object_object_get (elt, "fragment_size"));
+		 source_prop.fragment_count= json_object_get_int (json_object_object_get (elt, "fragment_count"));
+		 source_prop.format= json_object_get_string (json_object_object_get (elt, "format"));
+		agl_snd_card_utils_add_source_prop (&source_prop);
+	}
+
+
 	json_object_object_del (fjson, "");
 	munmap (filemap, filestat.st_size);
 	close (filefd);
@@ -231,6 +270,15 @@ static prior_def priormap[] = {
 	{ agl_player,	 1 },
 	{ agl_node_type_unknown, 0}
 };
+
+static agl_audio_sink_prop audio_sinks[] = {
+	{"MultiMedia1", "hw:0,0", "HiFi", 2, 48000, 4800, 4, "s16le"}
+};
+
+static agl_audio_source_prop audio_sources[] = {
+	{"MultiMedia1", "hw:0,0", "Record", 2, 48000, 4800, 4, "s16le"}
+};
+
 
 bool use_default_configuration (struct userdata *u)
 {

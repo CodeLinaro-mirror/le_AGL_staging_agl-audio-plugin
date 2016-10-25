@@ -25,6 +25,7 @@
 #include <pulsecore/pulsecore-config.h>	/* required for "core.h" and "module.h" */
 #include <pulsecore/core.h>
 #include <pulsecore/module.h>
+#include <alsa/use-case.h> /* for UCM */
 
 #define AM_ID_INVALID 65535		/* invalid state in several places */
 
@@ -73,6 +74,7 @@ struct userdata {
 	agl_discover   *discover;
 	agl_tracker    *tracker;
 	pa_agl_state state;
+	snd_use_case_mgr_t *ucm_mgr;
 };
 
  /* application classes */

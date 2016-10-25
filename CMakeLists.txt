@@ -27,6 +27,9 @@ add_compile_options(-ffunction-sections -fdata-sections)
 
 ###########################################################################
 
+FIND_LIBRARY(ALSA_LIBS asound)
+link_libraries(${ALSA_LIBS})
+
 PKG_CHECK_MODULES(dependencies REQUIRED json-c pulseaudio-module-devel)
 
 ADD_DEFINITIONS(${dependencies_CFLAGS})
@@ -39,7 +42,7 @@ SET(plugin_install_dir ${CMAKE_INSTALL_LIBDIR}/pulse-${PULSE_PV}/modules)
 
 ############################################################
 
-ADD_LIBRARY(agl-audio-plugin MODULE module.c audiomgr.c classify.c config.c discover.c loopback.c node.c router.c socketif.c switch.c tracker.c utils.c zone.c pulseaudio-agl.cfg)
+ADD_LIBRARY(agl-audio-plugin MODULE module.c audiomgr.c classify.c config.c discover.c loopback.c node.c router.c snd_card_utils.c socketif.c switch.c tracker.c utils.c zone.c pulseaudio-agl.cfg)
 INCLUDE_DIRECTORIES(${include_dirs})
 TARGET_LINK_LIBRARIES(agl-audio-plugin ${link_libraries})
 SET_TARGET_PROPERTIES(agl-audio-plugin PROPERTIES PREFIX ""

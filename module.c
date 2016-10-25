@@ -66,7 +66,6 @@ static const char* const valid_modargs[] = {
 	NULL
 };
 
-
  /* INITIALIZATION FUNCTION */
 
 int pa__init (pa_module *m)
@@ -129,8 +128,10 @@ int pa__init (pa_module *m)
 
 	agl_tracker_synchronize (u);
 
-	 /* end */
+	agl_snd_card_utils_init (u);
 
+	 /* end */
+end:
 	pa_modargs_free (ma);
 
 	return 0;
@@ -154,6 +155,7 @@ void pa__done (pa_module *m)
 		agl_audiomgr_done (u);
 		agl_nodeset_done (u);
 		agl_zoneset_done (u);
+		agl_snd_card_utils_done (u);
 		pa_xfree (u->nsnam);
 		pa_xfree (u);
 	}	
