@@ -75,6 +75,9 @@ bool agl_router_default_accept (struct userdata *, agl_rtgroup *, agl_node *);
 bool agl_router_phone_accept (struct userdata *, agl_rtgroup *, agl_node *);
 int agl_router_default_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 int agl_router_phone_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
+int agl_router_duck_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
+int agl_router_mute_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
+agl_rtgroup_effect_t agl_router_get_effect_fct (const char *);
 
 agl_rtgroup *agl_router_create_rtgroup (struct userdata *, agl_direction, const char *, const char *, agl_rtgroup_accept_t, agl_rtgroup_effect_t);
 void agl_router_destroy_rtgroup (struct userdata *, agl_direction, const char *);

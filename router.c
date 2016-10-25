@@ -19,6 +19,8 @@
  * MA 02110-1301 USA.
  *
  */
+#include <pulsecore/pulsecore-config.h> /* required for headers below */
+#include <pulsecore/core-util.h>        /* required for "pa_streq" */
 #include "router.h"
 #include "switch.h"
 #include "zone.h"
@@ -114,6 +116,50 @@ int agl_router_phone_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *nod
 		agl_utils_volume_ramp (u, node->nullsink, true);
 
 	return 1;
+}
+
+int agl_router_duck_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node, bool new)
+{
+	pa_assert (u);
+	pa_assert (node);
+
+	if (new)
+		agl_utils_volume_duck (u, node->nullsink, true);
+	else
+		agl_utils_volume_duck (u, node->nullsink, false);
+
+	return 1;
+}
+
+int agl_router_mute_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node, bool new)
+{
+	pa_assert (u);
+	pa_assert (node);
+
+	if (new)
+		agl_utils_volume_mute(u, node->nullsink, true);
+	else
+		agl_utils_volume_mute(u, node->nullsink, false);
+
+	return 1;
+}
+
+
+agl_rtgroup_effect_t agl_router_get_effect_fct (const char * effect)
+{
+	agl_rtgroup_effect_t effect_fct;
+	if (!effect)
+		effect_fct = agl_router_default_effect;
+	else if (pa_streq (effect, "phone"))
+		effect_fct = agl_router_phone_effect;
+	else if (pa_streq (effect, "duck"))
+		effect_fct = agl_router_duck_effect;
+	else if (pa_streq (effect, "mute"))
+		effect_fct = agl_router_mute_effect;
+	else
+		effect_fct = agl_router_default_effect;
+
+	return effect_fct;
 }
 
 agl_rtgroup *agl_router_create_rtgroup (struct userdata *u, agl_direction type, const char *name, const char *node_desc, agl_rtgroup_accept_t accept, agl_rtgroup_effect_t effect)

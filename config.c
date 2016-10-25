@@ -122,7 +122,7 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 		agl_router_create_rtgroup (u, pa_streq(type, "OUTPUT") ? agl_output : agl_input,
 					      name, card,
 					      pa_streq(name, "phone") ? agl_router_phone_accept : NULL,
-					      pa_streq(name, "phone") ? agl_router_phone_effect : NULL);
+					      agl_router_get_effect_fct (effect_fct));
 	}
 
 	 /* [classmap] section */

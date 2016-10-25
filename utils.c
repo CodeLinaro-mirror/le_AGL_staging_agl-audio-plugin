@@ -154,6 +154,25 @@ void agl_utils_volume_ramp (struct userdata *u, struct agl_null_sink *ns, bool u
 	pa_sink_input_set_volume_ramp (sinp, &rampvol, true);
 }
 
+void agl_utils_volume_duck (struct userdata *u, struct agl_null_sink *ns, bool up)
+{
+	pa_sink *sink;
+	sink = agl_utils_get_null_sink (u, ns);
+	pa_cvolume cv = *pa_sink_get_volume (sink, false);
+	if (up)
+		pa_cvolume_dec (&cv, PA_VOLUME_NORM/2);
+	else
+		pa_cvolume_inc (&cv, PA_VOLUME_NORM/2);
+	pa_sink_set_volume (sink, &cv, true, false);
+}
+
+void agl_utils_volume_mute (struct userdata *u, struct agl_null_sink *ns, bool up)
+{
+	pa_sink *sink;
+	sink = agl_utils_get_null_sink (u, ns);
+	pa_sink_set_mute(sink, up, false);
+}
+
 const char *agl_utils_get_card_name (pa_card *card)
 {
 	return (card && card->name) ? card->name : "<unknown>";
