@@ -39,7 +39,7 @@ agl_node_type agl_classify_guess_stream_node_type (struct userdata *u,  pa_propl
 	role = pa_proplist_gets (pl, PA_PROP_MEDIA_ROLE);
 
 	if (!role)
-		type = agl_node_type_unknown;
+		type = agl_player;
 
 	 /* ask the configuration, see defaults in "config.c" */
 	else if (map = pa_hashmap_get (ns->roles, role))
