@@ -27,6 +27,45 @@
 #include "switch.h"
 #include "node.h"
 
+static bool setup_default_dev2stream_link(struct userdata *u,
+                                               agl_node *from,
+                                               agl_node *to)
+{
+	pa_core          *core;
+	pa_source        *source;
+	pa_source_output *sout;
+
+	pa_assert(u);
+	pa_assert(from);
+	pa_assert(to);
+	pa_assert((core = u->core));
+
+	source = agl_utils_get_alsa_source(u,from->paname);
+	if (!source)  {
+		pa_log_debug("can't route '%s': no source-output", to->amname);
+		return false;
+	}
+
+	if (to->paidx == PA_IDXSET_INVALID) {
+		pa_log_debug("can't route '%s': no source-output", to->amname);
+		return false;
+	}
+
+	if (!(sout = pa_idxset_get_by_index(core->source_outputs, to->paidx))) {
+		pa_log_debug("can't find source output for '%s'", to->amname);
+		return false;
+	}
+
+	pa_log_debug("direct route: source.%d -> source->output.%d",
+	             source->index, sout->index);
+
+	if (pa_source_output_move_to(sout, source, false) < 0)
+		return false;
+
+	return true;
+}
+
+
 bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 {
 	pa_core *core;
@@ -99,8 +138,8 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 						break;
 					/* DEVICE TO STREAM : OK */
 					case agl_device:
-						//if (!setup_default_dev2stream_link(u, from, to))
- 						//	return false;
+						if (!setup_default_dev2stream_link(u, from, to))
+							return false;
 						break;
 					/* DEFAULT */
 					default:
@@ -168,7 +207,6 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 bool agl_switch_teardown_link (struct userdata *u, agl_node *from, agl_node *to)
 {
 	pa_core *core;
-
 	pa_assert (u);
 	pa_assert_se (core = u->core);
 

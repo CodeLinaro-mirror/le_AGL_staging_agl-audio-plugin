@@ -96,6 +96,7 @@ struct agl_node {
 	agl_node_rset   rset;      /**< resource set info if applies */
 	uint32_t       stamp;
 	/*scripting_node *scripting;*/ /** scripting data, if any */
+	agl_null_source  *nullsource; /**< associated null sink (for agl_input nodes only) */
 };
 
 agl_nodeset *agl_nodeset_init (struct userdata *);

@@ -54,5 +54,7 @@ void agl_discover_register_source_output (struct userdata *, pa_source_output *)
 
 agl_node *agl_discover_find_node_by_key (struct userdata *, const char *);
 void agl_discover_add_node_to_ptr_hash (struct userdata *, void *, agl_node *);
-
+void agl_discover_add_source_output (struct userdata *u, pa_source_output *soup);
+bool agl_discover_preroute_source_output(struct userdata *u, pa_source_output_new_data *data);
+void agl_discover_remove_source_output (struct userdata *u, pa_source_output *soup);
 #endif

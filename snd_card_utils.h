@@ -34,6 +34,16 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "userdata.h"
 
+/* USE CASE MAP ("phone", "HiFi", ...) */
+typedef struct {
+	const char *media_role;
+	const char *ucm_verb;
+} agl_audio_usecasemap;
+
+typedef struct {
+	agl_audio_usecasemap usecasemap;
+	struct agl_audio_usecasemap_node *next;
+} agl_audio_usecasemap_node;
 
  /* AUDIO SINK MAP ("MultiMedia1", "MultiMedia2", ...) */
 typedef struct {
@@ -45,6 +55,7 @@ typedef struct {
 	uint32_t fragment_size;
 	uint32_t fragment_count;
 	const char *format;
+	int mmap;
 } agl_audio_sink_prop, agl_audio_source_prop;
 
 typedef struct {
@@ -60,14 +71,17 @@ typedef struct {
 } agl_audio_source_prop_node;
 
 typedef struct {
-	pa_hook_slot    *sink_input_put;
+	pa_hook_slot    *sink_input_fixate;
 	pa_hook_slot    *sink_input_unlink;
-	pa_hook_slot    *source_output_put;
+	pa_hook_slot    *source_output_fixate;
 	pa_hook_slot    *source_output_unlink;
+	pa_hook_slot    *sink_input_volume_changed;
+	pa_hook_slot    *sink_input_mute;
 } agl_snd_card_utils_hooks;
 
 int agl_snd_card_utils_init (struct userdata *u);
 int agl_snd_card_utils_done (struct userdata *u);
+int agl_snd_card_utils_add_usecasemap (const char *src_media_role, const char *src_ucm_verb);
 int agl_snd_card_utils_add_sink_prop (agl_audio_sink_prop *args);
 int agl_snd_card_utils_add_sink (struct userdata *u, agl_audio_sink_prop_node *sink_prop_node);
 int agl_snd_card_utils_add_source_prop (agl_audio_source_prop *args);

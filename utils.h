@@ -27,11 +27,16 @@
 #include "userdata.h"
 
 struct agl_null_sink;
+struct agl_null_source;
 
 struct agl_null_sink *agl_utils_create_null_sink (struct userdata *, const char *);
 void agl_utils_destroy_null_sink (struct userdata *, struct agl_null_sink *);
 pa_sink *agl_utils_get_null_sink (struct userdata *, struct agl_null_sink *);
-pa_source *agl_utils_get_null_source (struct userdata *, struct agl_null_sink *);
+
+struct agl_null_source *agl_utils_create_null_source (struct userdata *, const char *);
+pa_source *agl_utils_get_source (struct userdata *u, struct agl_null_source *ns);
+
+pa_source *agl_utils_get_null_source (struct userdata *u, struct agl_null_sink *ns);
 void agl_utils_volume_ramp (struct userdata *, struct agl_null_sink *, bool);
 void agl_utils_volume_duck (struct userdata *, struct agl_null_sink *, bool);
 void agl_utils_volume_mute (struct userdata *, struct agl_null_sink *, bool);
@@ -45,6 +50,8 @@ const char *agl_utils_get_sink_input_name (pa_sink_input *);
 const char *agl_utils_get_source_output_name (pa_source_output *);
 pa_sink *agl_utils_get_primary_alsa_sink (struct userdata *);
 pa_sink *agl_utils_get_alsa_sink (struct userdata *, const char *);
+pa_source *agl_utils_get_alsa_source (struct userdata *u, const char *name);
+
 void agl_utils_init_stamp (void);
 uint32_t agl_utils_new_stamp (void);
 uint32_t agl_utils_get_stamp (void);

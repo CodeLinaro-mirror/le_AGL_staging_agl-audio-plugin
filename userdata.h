@@ -31,6 +31,8 @@
 
 
 typedef struct agl_null_sink agl_null_sink;
+typedef struct agl_null_source agl_null_source;
+
 typedef struct agl_zoneset agl_zoneset;
 typedef struct agl_nodeset agl_nodeset;
 typedef struct agl_audiomgr agl_audiomgr;
@@ -92,6 +94,10 @@ typedef enum agl_node_type {
 	agl_alert,                  /**< ringtone, alarm */
 	agl_event,                  /**< notifications */
 	agl_system,                 /**< always audible system notifications, events */
+	agl_hfp_wb_downlink,
+	agl_hfp_wb_uplink,
+	agl_hfp_downlink,
+	agl_hfp_uplink,
 	agl_application_class_end,
 } agl_node_type;
 

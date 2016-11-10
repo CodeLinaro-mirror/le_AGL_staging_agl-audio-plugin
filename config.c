@@ -168,6 +168,18 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 		agl_router_assign_class_priority (u, agl_node_type_from_str (class), priority);
 	}
 
+		/* [usecasemap] section */
+	 sct = json_object_object_get (root, "usecasemap");
+	 if (!sct) return false;
+	 len = json_object_array_length (sct);
+	 for (i = 0; i < len; i++) {
+		 const char *media_role;
+		 const char *ucm_verb;
+		 elt = json_object_array_get_idx (sct, i);
+			media_role = json_object_get_string (json_object_object_get (elt, "media_role"));
+			ucm_verb = json_object_get_string (json_object_object_get (elt, "ucm_verb"));
+		 agl_snd_card_utils_add_usecasemap (media_role, ucm_verb);
+	 }
 	 /* [audio_sinks] section */
 	sct = json_object_object_get (root, "audio_sinks");
 	if (!sct) return false;
@@ -184,6 +196,7 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 		 sink_prop.fragment_size= json_object_get_int (json_object_object_get (elt, "fragment_size"));
 		 sink_prop.fragment_count= json_object_get_int (json_object_object_get (elt, "fragment_count"));
 		 sink_prop.format= json_object_get_string (json_object_object_get (elt, "format"));
+		  sink_prop.mmap= json_object_get_int (json_object_object_get (elt, "mmap"));
 		agl_snd_card_utils_add_sink_prop (&sink_prop);
 	}
 
@@ -203,6 +216,7 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 		 source_prop.fragment_size= json_object_get_int (json_object_object_get (elt, "fragment_size"));
 		 source_prop.fragment_count= json_object_get_int (json_object_object_get (elt, "fragment_count"));
 		 source_prop.format= json_object_get_string (json_object_object_get (elt, "format"));
+		 source_prop.mmap= json_object_get_int (json_object_object_get (elt, "mmap"));
 		agl_snd_card_utils_add_source_prop (&source_prop);
 	}
 

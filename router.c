@@ -199,7 +199,15 @@ agl_rtgroup *agl_router_create_rtgroup (struct userdata *u, agl_direction type, 
 		pa_idxset_put (nodeset->nodes, node, &node->index);
 		rtg->node = node;
 	} else {
-		rtg->node = NULL;
+		node = agl_node_create (u, NULL);
+		node->direction = agl_input;
+		node->implement = agl_device;
+		node->visible = true;
+		node->available = true;
+		node->paname = pa_xstrdup (node_desc);
+		 /* add to global nodeset */
+		pa_idxset_put (nodeset->nodes, node, &node->index);
+		rtg->node = node;
 	}
 	
 
@@ -554,7 +562,6 @@ void implement_default_route (struct userdata *u,
 agl_node *find_default_route (struct userdata *u, agl_node *start, uint32_t stamp)
 {
 	/* TODO */
-
 	return NULL;
 }
 

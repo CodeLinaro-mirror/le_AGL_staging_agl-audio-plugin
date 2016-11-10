@@ -175,6 +175,14 @@ agl_node_type agl_node_type_from_str (const char *str)
 		type = agl_event;
 	else if (pa_streq (str, "agl_system"))
 		type = agl_system;
+	else if (pa_streq (str, "agl_hfp_wb_downlink"))
+		type = agl_hfp_wb_downlink;
+	else if (pa_streq (str, "agl_hfp_wb_uplink"))
+		type = agl_hfp_wb_uplink;
+	else if (pa_streq (str, "agl_hfp_downlink"))
+		type = agl_hfp_downlink;
+	else if (pa_streq (str, "agl_hfp_uplink"))
+		type = agl_hfp_uplink;
 	else
 		type = agl_node_type_unknown;
 
@@ -195,6 +203,10 @@ const char *agl_node_type_str (agl_node_type type)
 		case agl_alert:             return "Alert";
 		case agl_event:             return "Event";
 		case agl_system:            return "System";
+		case agl_hfp_wb_downlink:		return "Hfp_wb_downlink";
+		case agl_hfp_wb_uplink:		return "Hfp_wb_uplink";
+		case agl_hfp_downlink:		return "Hfp_downlink";
+		case agl_hfp_uplink:		return "Hfp_uplink";
 		default:                    return "default";
 	}
 }

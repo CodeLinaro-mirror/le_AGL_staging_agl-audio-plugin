@@ -26,7 +26,6 @@
 agl_loopback *agl_loopback_init (void)
 {
 	agl_loopback *loopback = pa_xnew0 (agl_loopback, 1);
-
 	return loopback;
 }
 

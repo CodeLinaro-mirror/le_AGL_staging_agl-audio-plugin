@@ -65,6 +65,14 @@ agl_node_type agl_classify_guess_stream_node_type (struct userdata *u,  pa_propl
 		type = agl_event;
 	else if (pa_streq (role, "system"))
 		type = agl_system;
+	else if (pa_streq (role, "hfp_wb_downlink"))
+		type = agl_hfp_wb_downlink;
+	else if (pa_streq (role, "hfp_wb_uplink"))
+		type = agl_hfp_wb_uplink;
+	else if (pa_streq (role, "hfp_downlink"))
+		type = agl_hfp_downlink;
+	else if (pa_streq (role, "hfp_uplink"))
+		type = agl_hfp_uplink;
 	else
 		type = agl_player;
 
