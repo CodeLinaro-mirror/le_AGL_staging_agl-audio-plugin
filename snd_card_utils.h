@@ -76,7 +76,7 @@ typedef struct {
 	pa_hook_slot    *source_output_fixate;
 	pa_hook_slot    *source_output_unlink;
 	pa_hook_slot    *sink_input_volume_changed;
-	pa_hook_slot    *sink_input_mute;
+	pa_hook_slot    *sink_input_mute_changed;
 } agl_snd_card_utils_hooks;
 
 int agl_snd_card_utils_init (struct userdata *u);
