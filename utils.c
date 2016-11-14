@@ -103,6 +103,21 @@ pa_source *agl_utils_get_source (struct userdata *u, struct agl_null_source *ns)
 	return pa_idxset_get_by_index (core->sources, ns->source_index);
 }
 
+void agl_utils_destroy_null_source (struct userdata *u, agl_null_source*ns)
+{
+	pa_core      *core;
+	pa_module    *module;
+
+	if (u && (core = u->core)) {
+		if ((module = pa_idxset_get_by_index (core->modules, ns->module_index))){
+			pa_log_info ("unloading null source '%s'", ns->name);
+			pa_module_unload (module, false);
+		}
+
+		pa_xfree (ns->name);
+		pa_xfree (ns);
+	}
+}
 
 agl_null_sink *agl_utils_create_null_sink (struct userdata *u, const char *name)
 {

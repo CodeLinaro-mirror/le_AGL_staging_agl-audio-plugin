@@ -593,7 +593,6 @@ bool agl_discover_preroute_sink_input(struct userdata *u, pa_sink_input_new_data
 	node = agl_node_get_from_data (u, agl_input, data);
 
 	if (!node) {
-		pa_log_debug ("congt create new node");
 		 /* create node */
 		node = agl_node_create (u, NULL);
 		node->direction = agl_input;
@@ -750,7 +749,7 @@ void agl_discover_add_sink_input (struct userdata *u, pa_sink_input *sinp)
 		return;
 
 	 /* is there an existing matching node ? */
-	node = agl_node_get_from_client (u, sinp->client);
+	node = agl_node_get_from_client (u, sinp->client,sinp, agl_input);
 	if (!node) return;
 
 	 /* start routing */
@@ -776,7 +775,7 @@ void agl_discover_remove_sink_input (struct userdata *u, pa_sink_input *sinp)
 		return;
 
 	 /* is there an existing matching node ? */
-	node = agl_node_get_from_client (u, sinp->client);
+	node = agl_node_get_from_client (u, sinp->client, sinp, agl_input);
 	if (!node) return;
 
 	 /* stop routing */
@@ -825,6 +824,19 @@ bool agl_discover_preroute_source_output(struct userdata *u, pa_source_output_ne
 		 /* add to global nodeset */
 		pa_idxset_put (nodeset->nodes, node, &node->index);
 	}
+	if (!node->nullsource)
+		node->nullsource = agl_utils_create_null_source (u, u->nsnam);
+	if (!node->nullsource)
+		return false;
+
+	 /* redirect source output to NULL source */
+	source = agl_utils_get_source (u, node->nullsource);
+	//sink_input pointer to null sink
+	if (pa_source_output_new_data_set_source (data, source, false))
+		pa_log_debug ("set source %u for new source-output", source->index);
+	else
+		pa_log ("can't set source %u for new source-output", source->index);
+
 	return true;
 }
 
@@ -841,7 +853,7 @@ void agl_discover_add_source_output (struct userdata *u, pa_source_output *soup)
         return;
 
 	 /* is there an existing matching node ? */
-	node = agl_node_get_from_client (u, soup->client);
+	node = agl_node_get_from_client (u, soup->client, soup,agl_output);
 	if (!node) return;
 
 	node->paidx   = soup->index;
@@ -866,7 +878,7 @@ void agl_discover_remove_source_output (struct userdata *u, pa_source_output *so
 		return;
 
 	 /* is there an existing matching node ? */
-	node = agl_node_get_from_client (u, soup->client);
+	node = agl_node_get_from_client (u, soup->client,soup, agl_output);
 	if (!node) return;
 
 	 /* stop routing */

@@ -214,7 +214,8 @@ bool agl_switch_teardown_link (struct userdata *u, agl_node *from, agl_node *to)
 
 	/* "TO" IS DEFINED */
 	if (to) {
-
+		if (to->nullsource)
+			agl_utils_destroy_null_source(u, to->nullsource);
 	}
 	/* ONLY "FROM" IS DEFINED */
 	else {

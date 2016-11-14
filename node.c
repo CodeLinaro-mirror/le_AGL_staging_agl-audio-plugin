@@ -21,6 +21,7 @@
  */
 #include "node.h"
 #include "router.h"
+#include "classify.h"
 
 #include <pulsecore/idxset.h>
 #include <pulsecore/core-util.h>
@@ -203,10 +204,10 @@ const char *agl_node_type_str (agl_node_type type)
 		case agl_alert:             return "Alert";
 		case agl_event:             return "Event";
 		case agl_system:            return "System";
-		case agl_hfp_wb_downlink:		return "Hfp_wb_downlink";
-		case agl_hfp_wb_uplink:		return "Hfp_wb_uplink";
-		case agl_hfp_downlink:		return "Hfp_downlink";
-		case agl_hfp_uplink:		return "Hfp_uplink";
+		case agl_hfp_wb_downlink:		return "HfpDownlink";
+		case agl_hfp_wb_uplink:		return "HfpUplink";
+		case agl_hfp_downlink:		return "HfpDownlink";
+		case agl_hfp_uplink:		return "HfpUplink";
 		default:                    return "default";
 	}
 }
@@ -239,7 +240,9 @@ agl_node *agl_node_get_from_data (struct userdata *u, agl_direction type, void *
 	if (type == agl_input) {
 		sinp_data = (pa_sink_input_new_data *) data;
 		PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
-			if (node->client == sinp_data->client)
+			if ((node->client == sinp_data->client)
+				&&((node->type) ==  agl_classify_guess_stream_node_type (u, sinp_data->proplist))
+				&& (node->direction == type))
 				return node;
 		}
 	/* output (= source_output) TODO */
@@ -249,21 +252,35 @@ agl_node *agl_node_get_from_data (struct userdata *u, agl_direction type, void *
 	return NULL;
 }
 
-agl_node *agl_node_get_from_client (struct userdata *u, pa_client *client)
+agl_node *agl_node_get_from_client (struct userdata *u, pa_client *client, void *data,agl_direction type)
 {
 	agl_nodeset *nodeset;
 	agl_node *node;
 	uint32_t index;
+	pa_sink_input *sinp_data;
+	pa_source_output *sout_data;
 
 	pa_assert (u);
 	pa_assert (client);
 	pa_assert (nodeset = u->nodeset);
 
-	PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
-		if (node->client == client)
-			return node;
+	if (type == agl_input) {
+		sinp_data = (pa_sink_input *) data;
+		PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
+			if ((node->client == client)
+				&& ((node->type) == agl_classify_guess_stream_node_type (u, sinp_data->proplist))
+				&& (node->direction == type))
+				return node;
+		}
+	} else {
+		sout_data = (pa_source_output *) data;
+		PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
+			if ((node->client == client)
+				&& ((node->type) == agl_classify_guess_stream_node_type (u, sout_data->proplist))
+				&& (node->direction == type))
+				return node;
+		}
 	}
-
 	return NULL;
 }
 

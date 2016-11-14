@@ -387,5 +387,11 @@ static pa_hook_result_t source_output_unlink (void *hook_data,
                                               void *call_data,
                                               void *slot_data)
 {
+	/* called by each client when stopping sound */
+	pa_source_output *soup = (pa_source_output *)call_data;
+	struct userdata *u = (struct userdata *)slot_data;
+
+	agl_discover_remove_source_output (u, soup);
+
 	return PA_HOOK_OK;
 }

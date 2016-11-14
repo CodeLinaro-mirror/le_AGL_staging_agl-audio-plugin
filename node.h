@@ -111,7 +111,7 @@ const char *agl_node_type_str (agl_node_type);
 const char *agl_node_direction_str (agl_direction);
 
 agl_node *agl_node_get_from_data (struct userdata *, agl_direction, void *);
-agl_node *agl_node_get_from_client (struct userdata *, pa_client *);
+agl_node *agl_node_get_from_client (struct userdata *, pa_client *, void *data,agl_direction type);
 
 bool agl_node_has_highest_priority (struct userdata *, agl_node *);
 

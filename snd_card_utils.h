@@ -71,9 +71,9 @@ typedef struct {
 } agl_audio_source_prop_node;
 
 typedef struct {
-	pa_hook_slot    *sink_input_fixate;
+	pa_hook_slot    *sink_input_put;
 	pa_hook_slot    *sink_input_unlink;
-	pa_hook_slot    *source_output_fixate;
+	pa_hook_slot    *source_output_put;
 	pa_hook_slot    *source_output_unlink;
 	pa_hook_slot    *sink_input_volume_changed;
 	pa_hook_slot    *sink_input_mute_changed;
