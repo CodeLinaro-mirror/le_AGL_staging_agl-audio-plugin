@@ -98,6 +98,7 @@ typedef enum agl_node_type {
 	agl_hfp_wb_uplink,
 	agl_hfp_downlink,
 	agl_hfp_uplink,
+	agl_sdars_tuner_local_amp,
 	agl_application_class_end,
 } agl_node_type;
 
