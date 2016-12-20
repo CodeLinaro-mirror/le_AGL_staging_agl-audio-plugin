@@ -73,9 +73,13 @@ typedef struct {
 
 typedef struct {
 	pa_hook_slot    *sink_input_put;
-	pa_hook_slot    *sink_input_unlink;
 	pa_hook_slot    *source_output_put;
+	pa_hook_slot    *sink_input_unlink;
 	pa_hook_slot    *source_output_unlink;
+	pa_hook_slot    *sink_input_move_finish;
+	pa_hook_slot    *source_output_move_finish;
+	pa_hook_slot    *sink_state_changed;
+	pa_hook_slot    *source_state_changed;
 	pa_hook_slot    *sink_input_volume_changed;
 	pa_hook_slot    *sink_input_mute_changed;
 } agl_snd_card_utils_hooks;
@@ -90,5 +94,7 @@ int agl_snd_card_utils_add_source_prop (agl_audio_source_prop *args);
 int agl_snd_card_utils_add_source (struct userdata *u, agl_audio_source_prop_node *source_prop_node);
 char *agl_snd_card_utils_get_ucm_verb_from_sink_name(const char *sink_name);
 char *agl_snd_card_utils_get_ucm_verb_from_source_name(const char *source_name);
+char *agl_snd_card_utils_get_media_role_from_sink_name(const char *sink_name);
+char *agl_snd_card_utils_get_media_role_from_source_name(const char *source_name);
 
 #endif

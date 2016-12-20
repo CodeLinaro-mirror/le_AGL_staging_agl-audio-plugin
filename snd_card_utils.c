@@ -115,35 +115,10 @@ static int agl_snd_utils_find_ucm_verb (const char *role, char **ret_ucm_verb)
 	return err;
 }
 
-static pa_hook_result_t agl_snd_card_utils_sink_input_put_cb (void *hook_data,
-                                  void *call_data,
-                                  void *slot_data)
+/* Activate a ucm verb by set verb or modifier */
+static int agl_snd_utils_activate_verb (struct userdata *u, const char *ucm_verb)
 {
-	char *ucm_verb;
-	const char *role;
 	int err = 0;
-
-	pa_log_info("Callback received for sink_input_put");
-	pa_sink_input *data = (pa_sink_input *)call_data;
-	struct userdata *u = (struct userdata *)slot_data;
-
-	/* Using media role property to find UCM verb in usecasemap list */
-	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
-	if (role == NULL)
-	{
-		ucm_verb = DEFAULT_SINK_USECASE;
-	}
-		else
-		{
-		err = agl_snd_utils_find_ucm_verb(role, &ucm_verb);
-		if (err < 0)
-		{
-			pa_log_info("Invalid media role.");
-			goto sink_input_fixate_end;
-		}
-	}
-
-	pa_assert(ucm_verb);
 
 	/* If the current use-case verb is used but not active, the routing path should already */
 	/* be active. The active boolean is used to help deinitialize routing when use-cases are */
@@ -158,7 +133,7 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_put_cb (void *hook_data,
 			if (err < 0){
 				pa_log_info("UCM Verb %s failed to set and returned err=%d",
 					ucm_verb, err);
-				goto sink_input_fixate_end;
+				goto end;
 			}
 			strncpy(current_use_case_verb, ucm_verb, strlen(ucm_verb));
 			current_use_case_verb_active = true;
@@ -176,52 +151,20 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_put_cb (void *hook_data,
 			if (err < 0){
 				pa_log_info("UCM Modifier %s failed to set and returned err=%d",
 					ucm_verb, err);
-				goto sink_input_fixate_end;
+				goto end;
 			}
 			pa_log_info("UCM Modifier %s set", ucm_verb);
 		}
 	}
-
-sink_input_fixate_end:
-	return PA_HOOK_OK;
+end:
+	return err;
 }
 
-static pa_hook_result_t agl_snd_card_utils_sink_input_unlink_cb (void *hook_data,
-                                  void *call_data,
-                                  void *slot_data)
+/* Inactivate a ucm verb by set SND_USE_CASE_VERB_INACTIVE */
+static int agl_snd_utils_inactivate_verb (struct userdata *u, const char *ucm_verb)
 {
-	char *ucm_verb;
-	const char *role;
 	const char **ucm_mod_list;
 	int ucm_mod_list_size, err = 0;
-
-	pa_log_info("Callback received for sink_input_unlink");
-	pa_sink_input *data = (pa_sink_input *)call_data;
-	struct userdata *u = (struct userdata *)slot_data;
-
-	if (!strncmp(current_use_case_verb,
-		SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE))){
-		pa_log_info("Use Case verb already Inactive");
-		goto sink_input_unlink_end;
-	}
-
-	/* Using media role property to find UCM verb in usecasemap list */
-	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
-	if (role == NULL)
-	{
-		ucm_verb = DEFAULT_SINK_USECASE;
-	}
-		else
-		{
-		err = agl_snd_utils_find_ucm_verb(role, &ucm_verb);
-		if (err < 0)
-		{
-			pa_log_info("Invalid media role.");
-			goto sink_input_unlink_end;
-		}
-	}
-
-	pa_assert(ucm_verb);
 
 	ucm_mod_list_size = snd_use_case_get_list(u->ucm_mgr,
 		"_enamods", &ucm_mod_list);
@@ -229,6 +172,7 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_unlink_cb (void *hook_data
 	err = snd_use_case_free_list(ucm_mod_list, ucm_mod_list_size);
 	if (err < 0){
 		pa_log_info("Failed to free UCM Modifer list");
+		goto end;
 	}
 
 	/* If the current use-case verb is being disabled but a modifier is still running, */
@@ -243,18 +187,18 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_unlink_cb (void *hook_data
 	else if (ucm_mod_list_size > 0){
 		err = snd_use_case_set(u->ucm_mgr, "_dismod", ucm_verb);
 		if (err < 0){
-			pa_log_info("UCM Modifier %s failed to set and returned err=%d",
+			pa_log_info("UCM Modifier %s failed to dismod and returned err=%d",
 				ucm_verb, err);
-			goto sink_input_unlink_end;
+			goto end;
 		}
 
 		/* If this is the last modifier and current verb is not active, make current verb inactive */
 		if ((ucm_mod_list_size == 1) && !current_use_case_verb_active){
 			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
 			if (err < 0){
-				pa_log_info("UCM Verb %s failed to set and returned err=%d",
+				pa_log_info("UCM Verb %s failed to Inactive and returned err=%d",
 					SND_USE_CASE_VERB_INACTIVE, err);
-				goto sink_input_unlink_end;
+				goto end;
 			}
 
 			strncpy(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE));
@@ -267,9 +211,9 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_unlink_cb (void *hook_data
 		if (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
 			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
 			if (err < 0){
-				pa_log_info("UCM Verb %s failed to set and returned err=%d",
+				pa_log_info("UCM Verb %s failed to Inactive and returned err=%d",
 					SND_USE_CASE_VERB_INACTIVE, err);
-				goto sink_input_unlink_end;
+				goto end;
 			}
 			strncpy(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE));
 			current_use_case_verb_active = false;
@@ -278,11 +222,44 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_unlink_cb (void *hook_data
 		}
 		else{
 			pa_log_info("UCM Verb %s is not current active use-case %s", ucm_verb, current_use_case_verb);
-			goto sink_input_unlink_end;
+			goto end;
 		}
 	}
+end:
+	return err;
+}
 
-sink_input_unlink_end:
+static pa_hook_result_t agl_snd_card_utils_sink_input_put_cb (void *hook_data,
+                                  void *call_data,
+                                  void *slot_data)
+{
+	char *ucm_verb;
+	const char *role;
+	int err = 0;
+
+	pa_log_info("Callback received for sink_input_put");
+	pa_sink_input *data = (pa_sink_input *)call_data;
+	struct userdata *u = (struct userdata *)slot_data;
+
+	/* Using media role property to find UCM verb in usecasemap list */
+	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
+	if (role == NULL) {
+		ucm_verb = DEFAULT_SINK_USECASE;
+	} else {
+		err = agl_snd_utils_find_ucm_verb(role, &ucm_verb);
+		if (err < 0) {
+			pa_log_info("Invalid media role.");
+			goto sink_input_put_end;
+		}
+	}
+	pa_assert(ucm_verb);
+
+	/* Stream playback began, activate the ucm verb */
+	err = agl_snd_utils_activate_verb(u, ucm_verb);
+	if (err < 0)
+		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
+
+sink_input_put_end:
 	return PA_HOOK_OK;
 }
 
@@ -300,61 +277,30 @@ static pa_hook_result_t agl_snd_card_utils_source_output_put_cb (void *hook_data
 
 	/* Using media role property to find UCM verb in usecasemap list */
 	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
-	if (role == NULL)
-	{
+	if (role == NULL) {
 		ucm_verb = DEFAULT_SOURCE_USECASE;
-	}
-	else
-	{
+	} else {
 		err = agl_snd_utils_find_ucm_verb(role, &ucm_verb);
-		if (err < 0)
-		{
+		if (err < 0) {
 			pa_log_info("Invalid media role.");
-			goto source_output_fixate_end;
+			goto source_output_put_end;
 		}
 	}
-
 	pa_assert(ucm_verb);
 
-	/* If the current use-case verb is used but not active, the routing path should already */
-	/* be active. The active boolean is used to help deinitialize routing when use-cases are */
-	/* running concurrently. */
-	if (!current_use_case_verb_active && (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb)))){
-		current_use_case_verb_active = true;
-	}
-	else{
-		/* If there are no use-cases running, simply enable a verb */
-		if (!strncmp(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE))){
-			err = snd_use_case_set(u->ucm_mgr, "_verb", ucm_verb);
-			if (err < 0){
-				pa_log_info("UCM Verb %s failed to set and returned err=%d",
-					ucm_verb, err);
-				goto source_output_fixate_end;
-			}
-			strncpy(current_use_case_verb, ucm_verb, strlen(ucm_verb));
-			current_use_case_verb_active = true;
-			pa_log_info("UCM Verb %s set", ucm_verb);
-		}
+	/* Stream capture began, activate the ucm verb */
+	err = agl_snd_utils_activate_verb(u, ucm_verb);
+	if (err < 0)
+		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
 
-		/* If the verb is already being used */
-		else if (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
-			pa_log_info("Current verb %s already active",
-				ucm_verb);
-		}
+source_output_put_end:
+	return PA_HOOK_OK;
+}
 
-		/* If there is already a verb active and another use-case needs mixer controls */
-		else{
-			err = snd_use_case_set(u->ucm_mgr, "_enamod", ucm_verb);
-			if (err < 0){
-				pa_log_info("UCM Modifier %s failed to set and returned err=%d",
-					ucm_verb, err);
-				goto source_output_fixate_end;
-			}
-			pa_log_info("UCM Modifier %s set", ucm_verb);
-		}
-	}
-source_output_fixate_end:
-
+static pa_hook_result_t agl_snd_card_utils_sink_input_unlink_cb (void *hook_data,
+                                  void *call_data,
+                                  void *slot_data)
+{
 	return PA_HOOK_OK;
 }
 
@@ -362,101 +308,151 @@ static pa_hook_result_t agl_snd_card_utils_source_output_unlink_cb (void *hook_d
                                   void *call_data,
                                   void *slot_data)
 {
-	char *ucm_verb;
-	const char *role;
-	const char **ucm_mod_list;
-	int ucm_mod_list_size, err = 0;
+	return PA_HOOK_OK;
+}
 
-	pa_log_info("Callback received for source_output_unlink");
-	pa_source_output *data = (pa_source_output *)call_data;
+static pa_hook_result_t agl_snd_card_utils_sink_input_move_finish_cb (void *hook_data,
+				void *call_data,
+				void *slot_data)
+{
+	const char *ucm_verb, *role;
+	int err = 0;
+
+	pa_log_info("Callback received for sink_input_move_finish");
+	pa_sink_input *data = (pa_sink_input *)call_data;
+	pa_sink *sink = data->sink;
 	struct userdata *u = (struct userdata *)slot_data;
 
-	if (!strncmp(current_use_case_verb,
-		SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE))){
-		pa_log_info("Use Case verb already Inactive");
-		goto source_output_unlink_end;
+	/* FIXME: Find media role from sink name, and
+	 * add media role to sink proplist for codec control use */
+	role = agl_snd_card_utils_get_media_role_from_sink_name(sink->name);
+	if (!role) {
+		pa_log_error("%s Failed to get media role from sink %s", __FUNCTION__, sink->name);
+		goto sink_input_move_finish_end;
 	}
+	pa_proplist_sets(sink->proplist, PA_PROP_MEDIA_ROLE, role);
 
-	/* Using media role property to find UCM verb in usecasemap list */
-	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
-	if (role == NULL)
-	{
-		ucm_verb = DEFAULT_SOURCE_USECASE;
-	}
-	else
-	{
-		err = agl_snd_utils_find_ucm_verb(role, &ucm_verb);
-		if (err < 0)
-		{
-			pa_log_info("Invalid media role.");
-			goto source_output_unlink_end;
-		}
-	}
-
+	ucm_verb = agl_snd_card_utils_get_ucm_verb_from_sink_name(sink->name);
 	pa_assert(ucm_verb);
 
-	ucm_mod_list_size = snd_use_case_get_list(u->ucm_mgr,
-		"_enamods", &ucm_mod_list);
-	pa_log_info("UCM Modifier List size is %d", ucm_mod_list_size);
-	err = snd_use_case_free_list(ucm_mod_list, ucm_mod_list_size);
-	if (err < 0){
-		pa_log_info("Failed to free UCM Modifer list");
+	/* The stream is now moved to a new alsa sink, activate the ucm verb */
+	err = agl_snd_utils_activate_verb(u, ucm_verb);
+	if (err < 0)
+		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
+
+sink_input_move_finish_end:
+	return PA_HOOK_OK;
+}
+
+static pa_hook_result_t agl_snd_card_utils_source_output_move_finish_cb (void *hook_data,
+				void *call_data,
+				void *slot_data)
+{
+	const char *ucm_verb, *role;
+	int err = 0;
+
+	pa_log_info("Callback received for source_output_move_finish");
+	pa_source_output *data = (pa_source_output *)call_data;
+	pa_source *source = data->source;
+	struct userdata *u = (struct userdata *)slot_data;
+
+	/* FIXME: Find media role from source name, and
+	 * add media role to source proplist for codec control use */
+	role = agl_snd_card_utils_get_media_role_from_source_name(source->name);
+	if (!role) {
+		pa_log_error("%s Failed to get media role from source %s", __FUNCTION__, source->name);
+		goto source_output_move_finish_end;
 	}
+	pa_proplist_sets(source->proplist, PA_PROP_MEDIA_ROLE, role);
 
-	/* If the current use-case verb is being disabled but a modifier is still running, */
-	/* queue the verb disable on the next unlink callback */
-	if ((ucm_mod_list_size > 0) &&
-		!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
-		current_use_case_verb_active = false;
+	ucm_verb = agl_snd_card_utils_get_ucm_verb_from_source_name(source->name);
+	pa_assert(ucm_verb);
+
+	/* The stream is now moved to a new alsa source, activate the ucm verb */
+	err = agl_snd_utils_activate_verb(u, ucm_verb);
+	if (err < 0)
+		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
+
+source_output_move_finish_end:
+	return PA_HOOK_OK;
+}
+
+static pa_hook_result_t agl_snd_card_utils_sink_state_changed_cb (void *hook_data,
+				void *call_data,
+				void *slot_data)
+{
+	const char *ucm_verb, *role;
+	int err = 0;
+
+	pa_log_info("Callback received for sink_state_changed");
+	pa_sink *data = (pa_sink *)call_data;
+	struct userdata *u = (struct userdata *)slot_data;
+
+	if (data->state != PA_SINK_SUSPENDED)
+		goto sink_state_changed_end;
+
+	/* FIXME: Find media role from sink name, and
+	 * add media role to sink proplist for codec control use */
+	role = agl_snd_card_utils_get_media_role_from_sink_name(data->name);
+	if (!role) {
+		pa_log_error("%s Failed to get media role from sink %s", __FUNCTION__, data->name);
+		goto sink_state_changed_end;
 	}
+	pa_proplist_sets(data->proplist, PA_PROP_MEDIA_ROLE, role);
 
-	/* If there are modifiers running and the current use-case is not being disabled, */
-	/* try and disable the modifier. */
-	else if (ucm_mod_list_size > 0){
-		err = snd_use_case_set(u->ucm_mgr, "_dismod", ucm_verb);
-		if (err < 0){
-			pa_log_info("UCM Modifier %s failed to set and returned err=%d",
-				ucm_verb, err);
-			goto source_output_unlink_end;
-		}
+	ucm_verb = agl_snd_card_utils_get_ucm_verb_from_sink_name(data->name);
+	pa_assert(ucm_verb);
 
-		/* If this is the last modifier and current verb is not active, make current verb inactive */
-		if ((ucm_mod_list_size == 1) && !current_use_case_verb_active){
-			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
-			if (err < 0){
-				pa_log_info("UCM Verb %s failed to set and returned err=%d",
-					SND_USE_CASE_VERB_INACTIVE, err);
-				goto source_output_unlink_end;
-			}
+	/* The alsa sink is suspended, clean the ucm verb from the list */
+	err = agl_snd_utils_inactivate_verb(u, ucm_verb);
+	if (err < 0)
+		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
+	else
+		pa_log_info("%s ucm verb control for %s succeed!", __FUNCTION__, role);
 
-			strncpy(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE));
-			pa_log_info("UCM Verb %s set to Inactive",
-				ucm_verb);
-		}
+sink_state_changed_end:
+	return PA_HOOK_OK;
+}
+
+static pa_hook_result_t agl_snd_card_utils_source_state_changed_cb (void *hook_data,
+				void *call_data,
+				void *slot_data)
+{
+	const char *ucm_verb, *dev_class, *role;
+	int err = 0;
+
+	pa_log_info("Callback received for source_state_changed");
+	pa_source *data = (pa_source *)call_data;
+	struct userdata *u = (struct userdata *)slot_data;
+
+	if (data->state != PA_SOURCE_SUSPENDED)
+		goto source_state_changed_end;
+
+	/* Bypass monitor sources with device.class "monitor" */
+	dev_class = pa_proplist_gets(data->proplist, PA_PROP_DEVICE_CLASS);
+	if (!pa_streq(dev_class, "sound"))
+		goto source_state_changed_end;
+
+	/* FIXME: Find media role from source name, and
+	 * add media role to source proplist for codec control use */
+	role = agl_snd_card_utils_get_media_role_from_source_name(data->name);
+	if (!role) {
+		pa_log_error("%s Failed to get media role from source %s", __FUNCTION__, data->name);
+		goto source_state_changed_end;
 	}
+	pa_proplist_sets(data->proplist, PA_PROP_MEDIA_ROLE, role);
 
-	/* If there are no concurrent use-cases running */
-	else{
-		if (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb))){
-			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
-			if (err < 0){
-				pa_log_info("UCM Verb %s failed to set and returned err=%d",
-					SND_USE_CASE_VERB_INACTIVE, err);
-				goto source_output_unlink_end;
-			}
+	ucm_verb = agl_snd_card_utils_get_ucm_verb_from_source_name(data->name);
+	pa_assert(ucm_verb);
 
-			strncpy(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE));
-			current_use_case_verb_active = false;
-			pa_log_info("UCM Verb %s set to Inactive",
-				ucm_verb);
-		}
-		else{
-			pa_log_info("UCM Verb %s is not current active use-case %s", ucm_verb, current_use_case_verb);
-			goto source_output_unlink_end;
-		}
-	}
+	/* The alsa source is suspended, clean the ucm verb from the list */
+	err = agl_snd_utils_inactivate_verb(u, ucm_verb);
+	if (err < 0)
+		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
+	else
+		pa_log_info("%s ucm verb control for %s succeed!", __FUNCTION__, role);
 
-source_output_unlink_end:
+source_state_changed_end:
 	return PA_HOOK_OK;
 }
 
@@ -576,16 +572,27 @@ int agl_snd_card_utils_init (struct userdata *u)
 	pa_assert (u);
 	pa_assert_se (hooks = u->core->hooks);
 
-	/*sink_input_put priority = PA_HOOK_EARLY + 1, later than module-acdb PA_HOOK_EARLY
-	to ensure acdb paramter effective*/
+	/* sink_input_put priority = PA_HOOK_EARLY + 1, later than module-acdb PA_HOOK_EARLY
+	 * to ensure acdb paramter effective.
+	 * sink_input_move_finish and source_output_move_finish priority = PA_HOOK_EARLY + 3, a little
+	 * bit earlier than pulseaudio-module-codec-control and suspend-on-idle, to ensure sequence of
+	 * codec, ADSP and ALSA devices. */
 	pa_hooks.sink_input_put = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_INPUT_PUT,
 		                             (PA_HOOK_EARLY + 1), agl_snd_card_utils_sink_input_put_cb, u);
-	pa_hooks.sink_input_unlink = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_INPUT_UNLINK,
-		                             (PA_HOOK_LATE + 1), agl_snd_card_utils_sink_input_unlink_cb, u);
 	pa_hooks.source_output_put = pa_hook_connect (hooks + PA_CORE_HOOK_SOURCE_OUTPUT_PUT,
 		                               ( PA_HOOK_EARLY + 1), agl_snd_card_utils_source_output_put_cb, u);
+	pa_hooks.sink_input_unlink = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_INPUT_UNLINK,
+						(PA_HOOK_LATE + 1), agl_snd_card_utils_sink_input_unlink_cb, u);
 	pa_hooks.source_output_unlink = pa_hook_connect (hooks + PA_CORE_HOOK_SOURCE_OUTPUT_UNLINK,
-		                                (PA_HOOK_LATE + 1), agl_snd_card_utils_source_output_unlink_cb, u);
+						(PA_HOOK_LATE + 1), agl_snd_card_utils_source_output_unlink_cb, u);
+	pa_hooks.sink_input_move_finish = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_INPUT_MOVE_FINISH,
+						(PA_HOOK_EARLY + 3), agl_snd_card_utils_sink_input_move_finish_cb, u);
+	pa_hooks.source_output_move_finish = pa_hook_connect (hooks + PA_CORE_HOOK_SOURCE_OUTPUT_MOVE_FINISH,
+						(PA_HOOK_EARLY + 3), agl_snd_card_utils_source_output_move_finish_cb, u);
+	pa_hooks.sink_state_changed = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_STATE_CHANGED,
+						(PA_HOOK_LATE + 1), agl_snd_card_utils_sink_state_changed_cb, u);
+	pa_hooks.source_state_changed = pa_hook_connect (hooks + PA_CORE_HOOK_SOURCE_STATE_CHANGED,
+						(PA_HOOK_LATE + 1), agl_snd_card_utils_source_state_changed_cb, u);
 	pa_hooks.sink_input_volume_changed = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_INPUT_VOLUME_CHANGED,
 		                                (PA_HOOK_LATE + 1),agl_snd_card_utils_sink_input_volume_changed_cb, u);
 	pa_hooks.sink_input_mute_changed = pa_hook_connect (hooks + PA_CORE_HOOK_SINK_INPUT_MUTE_CHANGED,
@@ -640,13 +647,25 @@ int agl_snd_card_utils_init (struct userdata *u)
 		sink_prop_node = sink_prop_node->next;
 	}
 
-/* Create audio sources from properties obtained from JSON config*/
-source_prop_node = source_prop_list_head;
-while (source_prop_node != NULL)
-{
-	agl_snd_card_utils_add_source(u, source_prop_node);
-	source_prop_node = source_prop_node->next;
-}
+	/* Create audio sources from properties obtained from JSON config*/
+	source_prop_node = source_prop_list_head;
+	while (source_prop_node != NULL)
+	{
+		agl_snd_card_utils_add_source(u, source_prop_node);
+		source_prop_node = source_prop_node->next;
+	}
+
+	/* Activate verbs again before sink/source suspend */
+	const char *verb = "HiFi";
+	err = agl_snd_utils_activate_verb(u, verb);
+	verb = "Navigation";
+	err |= agl_snd_utils_activate_verb(u, verb);
+	verb = "SDARS Tuner Local AMP";
+	err |= agl_snd_utils_activate_verb(u, verb);
+	verb = "Record";
+	err |= agl_snd_utils_activate_verb(u, verb);
+	if (err)
+		pa_log_error("%s Init verb fail with err = %d", __FUNCTION__, err);
 
 end:
 	return err;
@@ -837,7 +856,7 @@ int agl_snd_card_utils_add_source_prop (agl_audio_source_prop *args) {
 	source_node->source_index = 0;
 	source_node->next = NULL;
 
-	pa_log_info("Added sink with name %s\n", source_node->source_prop.name);
+	pa_log_info("Added source with name %s\n", source_node->source_prop.name);
 	pa_log_info("Device %s\n", source_node->source_prop.device);
 	pa_log_info("UCM Verb %s\n", source_node->source_prop.ucm_verb);
 	pa_log_info("Number of Channels = %d\n", source_node->source_prop.num_channels);
@@ -858,6 +877,7 @@ int agl_snd_card_utils_add_sink (struct userdata *u, agl_audio_sink_prop_node *s
 	pa_sink      *sink;
 	uint32_t      idx;
 	char args[512];
+	const char *ucm_verb = sink_prop_node->sink_prop.ucm_verb;
 	int err = 0;
 
 	pa_assert (u);
@@ -917,6 +937,7 @@ int agl_snd_card_utils_add_source (struct userdata *u, agl_audio_source_prop_nod
 	pa_source      *source;
 	uint32_t      idx;
 	char args[512];
+	const char *ucm_verb = source_prop_node->source_prop.ucm_verb;
 	int err = 0;
 
 	pa_assert (u);
@@ -998,4 +1019,38 @@ char *agl_snd_card_utils_get_ucm_verb_from_source_name(const char *source_name){
 	}
 
 	return ret_name;
+}
+
+char *agl_snd_card_utils_get_media_role_from_sink_name(const char *sink_name)
+{
+	agl_audio_usecasemap_node *usecasemap_node = usecasemap_list_head;
+	char *ret_role = NULL;
+	char *ucm_verb = agl_snd_card_utils_get_ucm_verb_from_sink_name(sink_name);
+
+	while (usecasemap_node != NULL) {
+		if (!strncmp(ucm_verb, usecasemap_node->usecasemap.ucm_verb, strlen(ucm_verb))) {
+			ret_role = usecasemap_node->usecasemap.media_role;
+			break;
+		}
+		usecasemap_node = usecasemap_node->next;
+	}
+
+	return ret_role;
+}
+
+char *agl_snd_card_utils_get_media_role_from_source_name(const char *source_name)
+{
+	agl_audio_usecasemap_node *usecasemap_node = usecasemap_list_head;
+	char *ret_role = NULL;
+	char *ucm_verb = agl_snd_card_utils_get_ucm_verb_from_source_name(source_name);
+
+	while (usecasemap_node != NULL) {
+		if (!strncmp(ucm_verb, usecasemap_node->usecasemap.ucm_verb, strlen(ucm_verb))) {
+			ret_role = usecasemap_node->usecasemap.media_role;
+			break;
+		}
+		usecasemap_node = usecasemap_node->next;
+	}
+
+	return ret_role;
 }
