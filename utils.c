@@ -111,7 +111,7 @@ void agl_utils_destroy_null_source (struct userdata *u, agl_null_source*ns)
 	if (u && (core = u->core)) {
 		if ((module = pa_idxset_get_by_index (core->modules, ns->module_index))){
 			pa_log_info ("unloading null source '%s'", ns->name);
-			pa_module_unload (module, false);
+			pa_module_unload (core, module, false);
 		}
 
 		pa_xfree (ns->name);
@@ -167,7 +167,7 @@ void agl_utils_destroy_null_sink (struct userdata *u, agl_null_sink *ns)
 	if (u && (core = u->core)) {
 		if ((module = pa_idxset_get_by_index (core->modules, ns->module_index))){
 			pa_log_info ("unloading null sink '%s'", ns->name);
-			pa_module_unload (module, false);
+			pa_module_unload (core, module, false);
 		}
 
 		pa_xfree (ns->name);
@@ -226,7 +226,7 @@ void agl_utils_volume_ramp (struct userdata *u, struct agl_null_sink *ns, bool u
 
 	pa_cvolume_ramp_set (&rampvol, sinp->volume.channels, PA_VOLUME_RAMP_TYPE_LINEAR,
 			     time, newvol);
-	pa_sink_input_set_volume_ramp (sinp, &rampvol, true);
+	pa_sink_input_set_volume_ramp (sinp, &rampvol, true, false);
 }
 
 void agl_utils_volume_duck (struct userdata *u, struct agl_null_sink *ns, bool up)

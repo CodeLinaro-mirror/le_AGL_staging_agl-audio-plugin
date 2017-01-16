@@ -671,7 +671,7 @@ int agl_snd_card_utils_done (struct userdata *u){
 			if ((sink = pa_idxset_get_by_index (core->sinks, sink_prop_node->sink_index))){
 				if (sink->module){
 					pa_log_info ("unloading alsa sink '%s'", sink_prop_node->sink_prop.name);
-					pa_module_unload (sink->module, false);
+					pa_module_unload (core, sink->module, false);
 				}
 				else{
 					pa_log_info ("Unable to find module for sink '%s'", sink_prop_node->sink_prop.name);
@@ -691,7 +691,7 @@ int agl_snd_card_utils_done (struct userdata *u){
 			if ((source = pa_idxset_get_by_index (core->sources, source_prop_node->source_index))){
 				if (source->module){
 					pa_log_info ("unloading alsa source '%s'", source_prop_node->source_prop.name);
-					pa_module_unload (source->module, false);
+					pa_module_unload (core, source->module, false);
 				}
 				else{
 					pa_log_info ("Unable to find module for source '%s'", source_prop_node->source_prop.name);
