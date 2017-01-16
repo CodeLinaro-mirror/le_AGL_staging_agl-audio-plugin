@@ -112,8 +112,18 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 
 			/* DEVICE SOURCE : NOT IMPLEMENTED */
 			case agl_device:
-				pa_log_debug("input device routing is not implemented yet");
-				break;
+//				pa_log_debug("input device routing is not implemented yet");
+			switch (to->implement) {
+				case agl_stream:
+					if (!setup_default_dev2stream_link(u, from, to))
+						return false;
+					break;
+				/* DEFAULT */
+				default:
+					pa_log ("can't setup link: invalid source node");
+					return false;
+			}
+			break;
 
 			/* DEFAULT */
 			default:
