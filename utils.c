@@ -248,6 +248,49 @@ void agl_utils_volume_mute (struct userdata *u, struct agl_null_sink *ns, bool u
 	pa_sink_set_mute(sink, up, false);
 }
 
+void agl_utils_cork (struct userdata *u, struct agl_null_sink *ns, bool up)
+{
+	pa_core *core;
+	pa_sink *sink;
+	pa_sink_input *sinp;
+	uint32_t index;
+
+	pa_assert (u);
+	pa_assert_se (core = u->core);
+
+	sink = agl_utils_get_null_sink (u, ns);
+
+	if (up) {
+		PA_IDXSET_FOREACH(sinp, core->sink_inputs, index) {
+			if(sinp && sinp->sink == sink)
+				pa_sink_input_send_event(sinp, PA_STREAM_EVENT_REQUEST_CORK, NULL);
+		}
+	}
+	else {
+		PA_IDXSET_FOREACH(sinp, core->sink_inputs, index) {
+			if(sinp && sinp->sink == sink)
+				pa_sink_input_send_event(sinp, PA_STREAM_EVENT_REQUEST_UNCORK, NULL);
+		}
+	}
+}
+
+void agl_utils_switch2null (struct userdata *u, struct agl_node *node, const char *name, bool up)
+{
+	pa_sink *sink;
+	pa_source *source;
+
+	if (up) {
+		agl_loopnode_destroy (u, node->loopnode);
+		node->loopnode = NULL;
+	}
+	else {
+		sink = agl_utils_get_alsa_sink (u, name);
+		pa_log_debug("switched sink name is %s", sink->name);
+		source = agl_utils_get_null_source (u, node->nullsink);
+		node->loopnode = agl_loopnode_create (u, AGL_LOOPNODE_SINK, node->index, source->index, sink->index);
+	}
+}
+
 const char *agl_utils_get_card_name (pa_card *card)
 {
 	return (card && card->name) ? card->name : "<unknown>";

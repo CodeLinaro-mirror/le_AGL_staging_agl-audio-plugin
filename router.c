@@ -144,6 +144,42 @@ int agl_router_mute_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node
 	return 1;
 }
 
+int agl_router_cork_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node, bool new)
+{
+	pa_assert (u);
+	pa_assert (node);
+
+	if (new)
+		agl_utils_cork(u, node->nullsink, true);
+	else
+		agl_utils_cork(u, node->nullsink, false);
+
+	return 1;
+}
+
+int agl_router_switch_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node, bool new)
+{
+	agl_router *router;
+	agl_rtgroup *nodertg;
+	agl_node *rtgnode;
+
+	pa_assert (u);
+	pa_assert (node);
+	pa_assert_se (router = u->router);
+
+	if (node->direction == agl_input)
+		nodertg = pa_hashmap_get (router->rtgroups.input, agl_node_type_str (node->type));
+	else
+		nodertg = pa_hashmap_get (router->rtgroups.output, agl_node_type_str (node->type));
+	rtgnode = nodertg->node;
+
+	if (new)
+		agl_utils_switch2null(u, node, rtgnode->paname, true);
+	else
+		agl_utils_switch2null(u, node, rtgnode->paname, false);
+
+	return 1;
+}
 
 agl_rtgroup_effect_t agl_router_get_effect_fct (const char * effect)
 {
@@ -156,6 +192,10 @@ agl_rtgroup_effect_t agl_router_get_effect_fct (const char * effect)
 		effect_fct = agl_router_duck_effect;
 	else if (pa_streq (effect, "mute"))
 		effect_fct = agl_router_mute_effect;
+	else if (pa_streq (effect, "switch"))
+		effect_fct = agl_router_switch_effect;
+	else if (pa_streq (effect, "cork"))
+		effect_fct = agl_router_cork_effect;
 	else
 		effect_fct = agl_router_default_effect;
 
