@@ -38,6 +38,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 typedef struct {
 	const char *media_role;
 	const char *ucm_verb;
+	agl_ucm_type ucm_type;
 } agl_audio_usecasemap;
 
 typedef struct {
@@ -81,6 +82,7 @@ typedef struct {
 
 int agl_snd_card_utils_init (struct userdata *u);
 int agl_snd_card_utils_done (struct userdata *u);
+agl_ucm_type agl_ucm_type_from_str (const char *str);
 int agl_snd_card_utils_add_usecasemap (const char *src_media_role, const char *src_ucm_verb);
 int agl_snd_card_utils_add_sink_prop (agl_audio_sink_prop *args);
 int agl_snd_card_utils_add_sink (struct userdata *u, agl_audio_sink_prop_node *sink_prop_node);

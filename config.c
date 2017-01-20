@@ -69,9 +69,9 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 	int filefd;
 	struct stat filestat;
 	void *filemap;
-	struct json_object *fjson, *root, *sct, *elt, *selt;
+	struct json_object *fjson, *root, *sct, *elt, *selt, *sct2;
 	const char *val;
-	int len, i;
+	int len, i, len2, j;
 
 	pa_assert (u);
 	pa_assert (path);
@@ -117,11 +117,22 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 		 name = json_object_get_string (json_object_object_get (elt, "name"));
 		 type = json_object_get_string (json_object_object_get (elt, "type"));
 		 card = json_object_get_string (json_object_object_get (elt, "card"));
-		 accept_fct = json_object_get_string (json_object_object_get (elt, "accept_fct"));
+		 sct2 = json_object_object_get (elt, "accept_fct");
+		 agl_acceptset *acceptset = agl_acceptset_init ();
+		 agl_accept *accept_list;
+		 if(sct2) {
+		 len2 = json_object_array_length (sct2);
+			for (j = 0; j < len2; j++) {
+				selt = json_object_array_get_idx (sct2, j);
+					accept_fct = json_object_get_string(selt);
+					agl_acceptset_add_effect (acceptset, accept_fct);
+            }
+		 }
+
 		 effect_fct = json_object_get_string (json_object_object_get (elt, "effect_fct"));
 		agl_router_create_rtgroup (u, pa_streq(type, "OUTPUT") ? agl_output : agl_input,
 					      name, card,
-					      pa_streq(name, "phone") ? agl_router_phone_accept : NULL,
+					      acceptset,
 					      agl_router_get_effect_fct (effect_fct));
 	}
 
@@ -180,6 +191,29 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 			ucm_verb = json_object_get_string (json_object_object_get (elt, "ucm_verb"));
 		 agl_snd_card_utils_add_usecasemap (media_role, ucm_verb);
 	 }
+
+	    /* [ucmmap] section */
+	 sct = json_object_object_get(root, "ucmmap");
+	 if (!sct) return false;
+	 len = json_object_array_length (sct);
+	 agl_ucm_type verb_type = 0;
+	 agl_ucm_type modifier_type = 0;
+	 for (i = 0; i < len; i++) {
+		const char *ucm_verb;
+		const char *ucm_modifier;
+		elt = json_object_array_get_idx (sct, i);
+			ucm_verb = json_object_get_string (json_object_object_get (elt, "ucm_verb"));
+			sct2 = json_object_object_get(elt, "ucm_modifier");
+			len2 = json_object_array_length (sct2);
+			for (j = 0; j < len2; j++) {
+				selt = json_object_array_get_idx (sct2, j);
+					ucm_modifier = json_object_get_string(selt);
+				verb_type = agl_ucm_type_from_str (ucm_verb);
+				modifier_type = agl_ucm_type_from_str (ucm_modifier);
+				u->ucmtable[verb_type-1][modifier_type-1] =1;
+			 }
+	 }
+
 	 /* [audio_sinks] section */
 	sct = json_object_object_get (root, "audio_sinks");
 	if (!sct) return false;

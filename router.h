@@ -31,11 +31,20 @@
 typedef bool (*agl_rtgroup_accept_t)(struct userdata *, agl_rtgroup *, agl_node *);
 typedef int (*agl_rtgroup_effect_t)(struct userdata *, agl_rtgroup *, agl_node *, bool new);
 
+typedef struct agl_accept {
+	const char *name;
+	uint32_t    index;
+}agl_accept;
+
+typedef struct agl_acceptset {
+	pa_idxset *accepts;
+}agl_acceptset;
+
 struct agl_rtgroup {
 	char *name;          /**< name of the rtgroup */
 	agl_dlist entries;   /**< listhead of ordered rtentries */
 	agl_node *node;      /**< final node */
-	agl_rtgroup_accept_t accept; /**< function pointer, whether to accept a node or not */
+	agl_acceptset *acceptset; /* accepted function list */
 	agl_rtgroup_effect_t effect; /**< function pointer, custom action such as volume up, down */
 };
 
@@ -81,7 +90,12 @@ int agl_router_cork_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 int agl_router_switch_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 agl_rtgroup_effect_t agl_router_get_effect_fct (const char *);
 
-agl_rtgroup *agl_router_create_rtgroup (struct userdata *, agl_direction, const char *, const char *, agl_rtgroup_accept_t, agl_rtgroup_effect_t);
+agl_acceptset *agl_acceptset_init ();
+void *agl_acceptset_done (agl_rtgroup *);
+int agl_acceptset_add_effect (agl_acceptset *, const char *);
+bool agl_find_accept_fct(agl_acceptset *, const char *);
+
+agl_rtgroup *agl_router_create_rtgroup (struct userdata *, agl_direction, const char *, const char *, agl_acceptset *, agl_rtgroup_effect_t);
 void agl_router_destroy_rtgroup (struct userdata *, agl_direction, const char *);
 bool agl_router_assign_class_to_rtgroup (struct userdata *, agl_node_type, uint32_t, agl_direction, const char *);
 agl_rtgroup * agl_router_get_rtgroup_from_class (struct userdata *u, agl_node_type class, uint32_t zone, agl_direction type);

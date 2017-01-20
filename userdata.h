@@ -64,6 +64,21 @@ typedef struct {
     uint32_t source;
 } pa_agl_state;
 
+typedef enum  agl_ucm_type {
+	agl_ucm_type_unknown =0,
+
+	agl_ucm_type_begin,
+	agl_ucm_hifi = agl_ucm_type_begin,
+	agl_ucm_navigation,
+	agl_ucm_record,
+	agl_ucm_hfp,
+	agl_ucm_hfp_wb,
+	agl_ucm_sdars_tuner_local_amp,
+	agl_ucm_type_end,
+} agl_ucm_type;
+
+#define AGL_UCM_MAX (agl_ucm_type_end-1)
+
 struct userdata {
 	pa_core       *core;
 	pa_module     *module;
@@ -77,6 +92,7 @@ struct userdata {
 	agl_tracker    *tracker;
 	pa_agl_state state;
 	snd_use_case_mgr_t *ucm_mgr;
+	int ucmtable[AGL_UCM_MAX][AGL_UCM_MAX];
 };
 
  /* application classes */

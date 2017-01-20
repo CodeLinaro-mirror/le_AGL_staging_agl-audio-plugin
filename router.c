@@ -202,7 +202,7 @@ agl_rtgroup_effect_t agl_router_get_effect_fct (const char * effect)
 	return effect_fct;
 }
 
-agl_rtgroup *agl_router_create_rtgroup (struct userdata *u, agl_direction type, const char *name, const char *node_desc, agl_rtgroup_accept_t accept, agl_rtgroup_effect_t effect)
+agl_rtgroup *agl_router_create_rtgroup (struct userdata *u, agl_direction type, const char *name, const char *node_desc, agl_acceptset *acceptset, agl_rtgroup_effect_t effect)
 {
 	agl_router *router;
 	agl_rtgroup *rtg;
@@ -224,7 +224,7 @@ agl_rtgroup *agl_router_create_rtgroup (struct userdata *u, agl_direction type, 
 
 	rtg = pa_xnew0 (agl_rtgroup, 1);
 	rtg->name = pa_xstrdup (name);
-	rtg->accept = accept;
+	rtg->acceptset = acceptset;
 	rtg->effect = effect;
 	AGL_DLIST_INIT(rtg->entries);
 	/* associate an agl_output node for an agl_input routing group */
@@ -612,4 +612,55 @@ void remove_routes (struct userdata *u, agl_node *start, agl_node *end, uint32_t
 	} else {
 		agl_switch_teardown_link (u, end, start);
 	}
+}
+
+agl_acceptset *agl_acceptset_init ()
+{
+	agl_acceptset *as;
+
+	as = pa_xnew0 (agl_acceptset, 1);
+	as->accepts = pa_idxset_new (pa_idxset_string_hash_func,
+		                         pa_idxset_string_compare_func);
+
+	return as;
+}
+
+void *agl_acceptset_done (agl_rtgroup *rtg)
+{
+agl_acceptset *as;
+
+	if (rtg && (as = rtg->acceptset)) {
+		pa_idxset_free (as->accepts, NULL);
+
+		free(as);
+	}
+}
+
+int agl_acceptset_add_effect (agl_acceptset *acceptset, const char *name)
+{
+	agl_acceptset *as;
+	agl_accept *accept;
+
+	pa_assert (name);
+	pa_assert_se (as = acceptset);
+
+	accept = pa_xnew (agl_accept, 1);
+
+	pa_idxset_put (as->accepts, accept, &accept->index);
+	accept->name = pa_xstrdup (name);
+
+	return 0;
+}
+
+bool agl_find_accept_fct(agl_acceptset *acceptset, const char *effect_fct)
+{
+	 uint32_t index;
+	 agl_accept *accept_list;
+
+		 PA_IDXSET_FOREACH(accept_list, acceptset->accepts, index) {
+			pa_log("accept list has(%s) effect.",  accept_list->name);
+			if(pa_streq(effect_fct, accept_list->name))
+				return true;
+		 }
+	return false;
 }

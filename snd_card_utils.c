@@ -726,6 +726,29 @@ int agl_snd_card_utils_done (struct userdata *u){
 	return err;
 }
 
+agl_ucm_type agl_ucm_type_from_str (const char *str)
+{
+	agl_ucm_type type;
+
+	pa_assert (str);
+	if (pa_streq (str, "HiFi"))
+		type = agl_ucm_hifi;
+	else if (pa_streq (str, "Record"))
+		type = agl_ucm_record;
+	else if (pa_streq (str, "Navigation"))
+		type = agl_ucm_navigation;
+	else if (pa_streq (str, "Hfp"))
+		type = agl_ucm_hfp;
+	else if (pa_streq (str, "Hfp_wb"))
+		type = agl_ucm_hfp_wb;
+	else if (pa_streq (str, "SDARS Tuner Local AMP"))
+		type = agl_ucm_sdars_tuner_local_amp;
+	else
+		type = agl_ucm_type_unknown;
+
+	return type;
+}
+
 int agl_snd_card_utils_add_usecasemap (const char *src_media_role, const char *src_ucm_verb) {
 	agl_audio_usecasemap_node *usecasemap_node = usecasemap_list_head;
 
@@ -747,10 +770,11 @@ int agl_snd_card_utils_add_usecasemap (const char *src_media_role, const char *s
 
 	usecasemap_node->usecasemap.media_role = pa_xstrdup (src_media_role);
 	usecasemap_node->usecasemap.ucm_verb = pa_xstrdup (src_ucm_verb);
+	usecasemap_node->usecasemap.ucm_type = agl_ucm_type_from_str (src_ucm_verb);
 	usecasemap_node->next = NULL;
 
-	pa_log_info("Added usecasemap with media role %s and UCM verb %s\n",
-		usecasemap_node->usecasemap.media_role, usecasemap_node->usecasemap.ucm_verb);
+pa_log_info("Added usecasemap with media role %s and UCM verb %s, ucm type is %d\n",
+		usecasemap_node->usecasemap.media_role, usecasemap_node->usecasemap.ucm_verb, usecasemap_node->usecasemap.ucm_type);
 
 	return 0;
 }
