@@ -94,6 +94,7 @@ int agl_router_duck_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 int agl_router_mute_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 int agl_router_cork_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 int agl_router_switch_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
+int agl_router_switchoff_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 agl_rtgroup_effect_t agl_router_get_effect_fct (const char *);
 
 agl_acceptset *agl_acceptset_init ();

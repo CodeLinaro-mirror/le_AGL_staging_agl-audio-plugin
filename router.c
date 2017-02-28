@@ -194,6 +194,45 @@ int agl_router_switch_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *no
 	return 1;
 }
 
+int agl_router_switchoff_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node, bool new)
+{
+	pa_core *core;
+	pa_sink *sink;
+	pa_sink_input *sinp;
+	agl_null_sink *ns;
+	uint32_t index;
+
+	pa_assert (u);
+	pa_assert (node);
+	pa_assert_se (core = u->core);
+
+	if(new) {
+	#ifdef USE_LOOPBACK
+		ns = node->nullsink;
+		sink = agl_utils_get_null_sink (u, ns);
+
+		PA_IDXSET_FOREACH(sinp, core->sink_inputs, index) {
+			if(sinp && sinp->sink == sink){
+				pa_log("Send right-lost event message...");
+				pa_sink_input_send_event(sinp, PA_STREAM_EVENT_RIGHT_LOST, NULL);
+			}
+		}
+	#else
+		if (!(sinp = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+			pa_log_debug("can't find sink input for '%s'", node->amname);
+		}
+		else {
+			pa_log("Send right-lost event message...");
+			pa_sink_input_send_event(sinp, PA_STREAM_EVENT_RIGHT_LOST, NULL);
+		}
+	#endif
+
+		pa_sink_input_kill(sinp);
+		pa_log_debug("killed sink-input.%d", sinp->index);
+	}
+	return 1;
+}
+
 agl_rtgroup_effect_t agl_router_get_effect_fct (const char * effect)
 {
 	agl_rtgroup_effect_t effect_fct;
@@ -209,6 +248,8 @@ agl_rtgroup_effect_t agl_router_get_effect_fct (const char * effect)
 		effect_fct = agl_router_switch_effect;
 	else if (pa_streq (effect, "cork"))
 		effect_fct = agl_router_cork_effect;
+	else if (pa_streq (effect, "switchoff"))
+		effect_fct = agl_router_switchoff_effect;
 	else
 		effect_fct = agl_router_default_effect;
 
