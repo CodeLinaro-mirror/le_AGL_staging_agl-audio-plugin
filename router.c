@@ -25,11 +25,13 @@
 #include "switch.h"
 #include "zone.h"
 #include "utils.h"
+#include "snd_card_utils.h"
 
 agl_router *agl_router_init (struct userdata *u)
 {
 	agl_router *router;
 	size_t num_classes;
+	int i;
 
 	num_classes = agl_application_class_end;
 
@@ -38,6 +40,13 @@ agl_router *agl_router_init (struct userdata *u)
 		                                 pa_idxset_string_compare_func);
 	router->rtgroups.output = pa_hashmap_new (pa_idxset_string_hash_func,
 		                                  pa_idxset_string_compare_func);
+	for (i = 0;  i < AGL_UCM_MAX;  i++) {
+		router->behaviormatrix.casemap[i] = pa_hashmap_new (pa_idxset_string_hash_func,
+		                                 pa_idxset_string_compare_func);
+	}
+	router->behaviormatrix.behaviormap = pa_hashmap_new (pa_idxset_string_hash_func,
+		                                 pa_idxset_string_compare_func);
+
 	router->maplen = num_classes;
         router->priormap = pa_xnew0 (int, num_classes);
 
@@ -72,6 +81,10 @@ void agl_router_done (struct userdata *u)
 		}*/
 		pa_hashmap_free (router->rtgroups.input);
 		pa_hashmap_free (router->rtgroups.output);
+		for (i = 0;  i < AGL_UCM_MAX;  i++) {
+			pa_hashmap_free (router->behaviormatrix.casemap[i]);
+		}
+		pa_hashmap_free (router->behaviormatrix.behaviormap);
 
 		for (i = 0;  i < AGL_ZONE_MAX;  i++) {
 			if ((map = router->classmap.input[i]))
@@ -281,6 +294,71 @@ void agl_router_destroy_rtgroup (struct userdata *u, agl_direction type, const c
 		//rtgroup_destroy (u, rtg);
 		pa_log_debug ("routing group '%s' destroyed", name);
 	}
+}
+
+
+agl_behavior_type agl_behavior_type_from_str (const char *str)
+{
+	agl_behavior_type type;
+
+	pa_assert (str);
+	if (pa_streq (str, "Reject"))
+		type = agl_behavior_type_reject;
+	else if (pa_streq (str, "SwitchOff"))
+		type = agl_behavior_type_switchoff;
+	else if (pa_streq (str, "SwitchCork"))
+		type = agl_behavior_type_swithcork;
+	else if (pa_streq (str, "SwitchNull"))
+		type = agl_behavior_type_switchnull;
+	else if (pa_streq (str, "ConMute"))
+		type = agl_behavior_type_conmute;
+	else if (pa_streq (str, "ConDuck"))
+		type = agl_behavior_type_conduck;
+	else if (pa_streq (str, "ConMix"))
+		type = agl_behavior_type_conmix;
+	else
+		type = agl_behavior_type_unknown;
+
+	return type;
+}
+
+	/*
+	hashmap       | key         |  value
+	--------------+-------------+----------
+	behaviormap   | triggercase |  casemap
+	casemap       | initcase    |  behavior
+	*/
+void agl_router_add_behavior_matrix(struct userdata *u, const char *initcase, const char *triggercase, const char *behavior)
+{
+	agl_router *router;
+	agl_ucm_type ucm_type;
+	pa_hashmap *casemap;
+
+	pa_assert (u);
+	pa_assert_se (router = u->router);
+
+	ucm_type = agl_ucm_type_from_str(triggercase);
+
+	casemap = router->behaviormatrix.casemap[ucm_type];
+	pa_hashmap_put (casemap, initcase, behavior);
+	pa_hashmap_put (router->behaviormatrix.behaviormap, triggercase, casemap);
+
+	return true;
+}
+
+agl_behavior_type agl_router_get_behavior_type(struct userdata *u, const char *initcase, const char *triggercase)
+{
+	agl_router *router;
+	const char *behavior;
+	agl_behavior_type behavior_type;
+
+	pa_assert (u);
+	pa_assert_se (router = u->router);
+
+	behavior = pa_hashmap_get(pa_hashmap_get (router->behaviormatrix.behaviormap, triggercase), initcase);
+	behavior_type = agl_behavior_type_from_str(behavior);
+
+	return behavior_type;
 }
 
 bool agl_router_assign_class_to_rtgroup (struct userdata *u, agl_node_type class, uint32_t zone, agl_direction type, const char *name)

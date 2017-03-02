@@ -64,21 +64,6 @@ typedef struct {
     uint32_t source;
 } pa_agl_state;
 
-typedef enum  agl_ucm_type {
-	agl_ucm_type_unknown =0,
-
-	agl_ucm_type_begin,
-	agl_ucm_hifi = agl_ucm_type_begin,
-	agl_ucm_navigation,
-	agl_ucm_record,
-	agl_ucm_hfp,
-	agl_ucm_hfp_wb,
-	agl_ucm_sdars_tuner_local_amp,
-	agl_ucm_type_end,
-} agl_ucm_type;
-
-#define AGL_UCM_MAX (agl_ucm_type_end-1)
-
 struct userdata {
 	pa_core       *core;
 	pa_module     *module;
@@ -92,7 +77,6 @@ struct userdata {
 	agl_tracker    *tracker;
 	pa_agl_state state;
 	snd_use_case_mgr_t *ucm_mgr;
-	int ucmtable[AGL_UCM_MAX][AGL_UCM_MAX];
 };
 
  /* application classes */
@@ -117,6 +101,34 @@ typedef enum agl_node_type {
 	agl_sdars_tuner_local_amp,
 	agl_application_class_end,
 } agl_node_type;
+
+typedef enum  agl_behavior_type {
+	agl_behavior_type_unknown = -1,
+
+	agl_behavior_type_begin,
+	agl_behavior_type_reject = agl_behavior_type_begin,
+	agl_behavior_type_switchoff,
+	agl_behavior_type_swithcork,
+	agl_behavior_type_switchnull,
+	agl_behavior_type_conmute,
+	agl_behavior_type_conduck,
+	agl_behavior_type_conmix,
+	agl_behavior_type_end,
+} agl_behavior_type;
+
+typedef enum  agl_ucm_type {
+       agl_ucm_type_unknown =-1,
+
+       agl_ucm_type_begin,
+       agl_ucm_hifi = agl_ucm_type_begin,
+       agl_ucm_navigation,
+       agl_ucm_record,
+       agl_ucm_hfp,
+       agl_ucm_hfp_wb,
+       agl_ucm_sdars_tuner_local_amp,
+       agl_ucm_type_end,
+} agl_ucm_type;
+#define AGL_UCM_MAX (agl_ucm_type_end)
 
 typedef enum agl_direction {
 	agl_direction_unknown = 0,

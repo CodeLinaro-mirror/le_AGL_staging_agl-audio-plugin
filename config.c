@@ -69,7 +69,7 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 	int filefd;
 	struct stat filestat;
 	void *filemap;
-	struct json_object *fjson, *root, *sct, *elt, *selt, *sct2;
+	struct json_object *fjson, *root, *sct, *elt, *selt, *sct2, *sct0;
 	const char *val;
 	int len, i, len2, j;
 
@@ -192,26 +192,27 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 		 agl_snd_card_utils_add_usecasemap (media_role, ucm_verb);
 	 }
 
-	    /* [ucmmap] section */
-	 sct = json_object_object_get(root, "ucmmap");
+	  /* [behaviorMatrix] section */
+	 sct = json_object_object_get(root, "behaviorMatrix");
 	 if (!sct) return false;
 	 len = json_object_array_length (sct);
-	 agl_ucm_type verb_type = 0;
-	 agl_ucm_type modifier_type = 0;
-	 for (i = 0; i < len; i++) {
-		const char *ucm_verb;
-		const char *ucm_modifier;
-		elt = json_object_array_get_idx (sct, i);
-			ucm_verb = json_object_get_string (json_object_object_get (elt, "ucm_verb"));
-			sct2 = json_object_object_get(elt, "ucm_modifier");
-			len2 = json_object_array_length (sct2);
-			for (j = 0; j < len2; j++) {
-				selt = json_object_array_get_idx (sct2, j);
-					ucm_modifier = json_object_get_string(selt);
-				verb_type = agl_ucm_type_from_str (ucm_verb);
-				modifier_type = agl_ucm_type_from_str (ucm_modifier);
-				u->ucmtable[verb_type-1][modifier_type-1] =1;
-			 }
+	 elt = json_object_array_get_idx (sct, 0);
+	 sct0 = json_object_object_get(elt, "initCase");
+	 for (i = 1; i < len; i++) {
+		 const char *initcase;
+		 const char *triggercase;
+		 const char *behavior;
+		 agl_router *router = u->router;
+		 elt = json_object_array_get_idx (sct, i);
+		 triggercase = json_object_get_string (json_object_object_get (elt, "triggerCase"));
+		 sct2 = json_object_object_get(elt, "behavior");
+		 len2 = json_object_array_length (sct2);
+		 for (j = 0; j < len2; j++) {
+			 selt = json_object_array_get_idx (sct2, j);
+			 behavior = json_object_get_string (selt);
+			 initcase = json_object_get_string (json_object_array_get_idx (sct0, j));
+			 agl_router_add_behavior_matrix (u, initcase, triggercase, behavior);
+		 }
 	 }
 
 	 /* [audio_sinks] section */

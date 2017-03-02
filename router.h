@@ -58,8 +58,14 @@ typedef struct {
 	agl_rtgroup **output[AGL_ZONE_MAX];
 } agl_rtgroup_classmap;
 
+typedef struct {
+	pa_hashmap *casemap[AGL_UCM_MAX];
+	pa_hashmap *behaviormap;
+}agl_behavior_hash;
+
 struct agl_router {
 	agl_rtgroup_hash rtgroups;
+	agl_behavior_hash behaviormatrix;
 	size_t maplen;		      /**< length of the class */
 	agl_rtgroup_classmap classmap; /**< map device node types to rtgroups */
 	int *priormap;                /**< stream node priorities */
@@ -94,6 +100,10 @@ agl_acceptset *agl_acceptset_init ();
 void *agl_acceptset_done (agl_rtgroup *);
 int agl_acceptset_add_effect (agl_acceptset *, const char *);
 bool agl_find_accept_fct(agl_acceptset *, const char *);
+
+agl_behavior_type agl_behavior_type_from_str (const char *);
+void agl_router_add_behavior_matrix(struct userdata *, const char *, const char *, const char *);
+agl_behavior_type agl_router_get_behavior_type(struct userdata *, const char *, const char *);
 
 agl_rtgroup *agl_router_create_rtgroup (struct userdata *, agl_direction, const char *, const char *, agl_acceptset *, agl_rtgroup_effect_t);
 void agl_router_destroy_rtgroup (struct userdata *, agl_direction, const char *);
