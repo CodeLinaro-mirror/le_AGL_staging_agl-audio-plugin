@@ -343,6 +343,7 @@ void agl_router_add_behavior_matrix(struct userdata *u, const char *initcase, co
 	pa_hashmap_put (casemap, initcase, behavior);
 	pa_hashmap_put (router->behaviormatrix.behaviormap, triggercase, casemap);
 
+	pa_log_debug ("initcase is '%s' triggercase is '%s', behavior is '%s'", initcase, triggercase, behavior);
 	return true;
 }
 

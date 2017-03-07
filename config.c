@@ -277,15 +277,71 @@ static zone_def zones[] = {
 
 static rtgroup_def rtgroups[] = {
 	{ agl_input,
-	  "Phone",
-	  "PhoneCard",
-	  agl_router_phone_accept,
-	  agl_router_phone_effect
+	  "default",
+	  "alsa_output.MultiMedia1",
+	  NULL,
+	  NULL
 	},
 
 	{ agl_input,
-	  "default",
-	  "pci",
+	  "Player",
+	  "alsa_output.MultiMedia1",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_output,
+	  "Player",
+	  "alsa_output.MultiMedia1",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_input,
+	  "Navigator",
+	  "alsa_output.MultiMedia2",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_input,
+	  "HfpDownlink",
+	  "alsa_output.HfpDownlink",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_output,
+	  "HfpDownlink",
+	  "alsa_input.HfpDownlink",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_input,
+	  "HfpUplink",
+	  "alsa_output.HfpUplink",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_output,
+	  "HfpUplink",
+	  "alsa_input.HfpUplink",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_input,
+	  "SDARS_tuner_local_amp",
+	  "alsa_output.sdars_tuner_hostless",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_output,
+	  "SDARS_tuner_local_amp",
+	  "alsa_input.sdars_tuner_hostless",
 	  NULL,
 	  NULL
 	},
@@ -294,40 +350,114 @@ static rtgroup_def rtgroups[] = {
 };
 
 static classmap_def classmap[] = {
-	{ agl_phone,	0, agl_input, "Phone" },
-	{ agl_player,	0, agl_input, "default" },
-	{ agl_radio,	0, agl_input, "default" },
-	{ agl_navigator,0, agl_input, "default" },
-	{ agl_event,	0, agl_input, "default" },
+	{ agl_player,	0, agl_input, "Player" },
+	{ agl_player,	0, agl_output, "Player" },
+	{ agl_navigator,0, agl_input, "Navigator" },
+	{ agl_hfp_wb_downlink,	0, agl_input, "HfpDownlink" },
+	{agl_hfp_wb_downlink, 0, agl_output, "HfpDownlink"},
+	{agl_hfp_wb_uplink, 0, agl_input, "HfpUplink"},
+	{agl_hfp_wb_uplink, 0, agl_output, "HfpUplink"},
+	{agl_hfp_downlink, 0, agl_input, "HfpDownlink"},
+	{agl_hfp_downlink, 0, agl_output, "HfpDownlink"},
+	{agl_hfp_uplink, 0, agl_input, "HfpUplink"},
+	{agl_hfp_uplink, 0, agl_output, "HfpUplink"},
+	{agl_sdars_tuner_local_amp, 0, agl_input, "SDARS_tuner_local_amp"},
+	{agl_sdars_tuner_local_amp, 0, agl_output, "SDARS_tuner_local_amp"},
 	{ agl_node_type_unknown, 0, agl_direction_unknown, NULL }
 };
 
 static typemap_def typemap[] = {
-	{ "phone", agl_phone },
 	{ "music", agl_player },
-	{ "radio", agl_radio },
 	{ "navi", agl_navigator },
-	{ "event", agl_event },
+	{"hfp_wb_downlink", agl_hfp_wb_downlink},
+	{"hfp_wb_uplink", agl_hfp_wb_uplink},
+	{"hfp_downlink", agl_hfp_downlink},
+	{"hfp_uplink", agl_hfp_uplink},
+	{"sdars_tuner_local_amp", agl_sdars_tuner_local_amp},
 	{ NULL, agl_node_type_unknown }
 };
 
 static prior_def priormap[] = {
-	{ agl_event,     5 },
-	{ agl_phone,     4 },
 	{ agl_navigator, 2 },
-	{ agl_radio,	 1 },
 	{ agl_player,	 1 },
+	{agl_hfp_wb_downlink, 4},
+	{agl_hfp_wb_uplink, 4},
+	{agl_hfp_downlink, 4},
+	{agl_hfp_uplink, 4},
+	{agl_sdars_tuner_local_amp, 1},
 	{ agl_node_type_unknown, 0}
 };
 
+static usecase_def usecasemap[] = {
+	{"record", "Record"},
+	{"music", "HiFi"},
+	{"navi", "Navigation"},
+	{"hfp_wb_downlink", "Hfp_wb"},
+	{"hfp_wb_uplink", "Hfp_wb"},
+	{"hfp_downlink", "Hfp"},
+	{"hfp_uplink", "Hfp"},
+	{"sdars_tuner_local_amp", "SDARS Tuner Local AMP"},
+	{NULL, NULL}
+};
+
+/* {"initcase", "triggercase", "behavior"} */
+static behavior_def behaviorMatrix[] = {
+	{"Record",                "Record", "SwitchOff"},
+	{"HiFi",                  "Record", "SwitchCork"},
+	{"Navigation",            "Record", "SwitchNull"},
+	{"Hfp_wb",                "Record", "Reject"},
+	{"Hfp",                   "Record", "Reject"},
+	{"SDARS Tuner Local AMP", "Record", "SwitchNull"},
+	{"Record",                "HiFi", "Reject"},
+	{"HiFi",                  "HiFi", "SwitchCork"},
+	{"Navigation",            "HiFi", "ConDuck"},
+	{"Hfp_wb",                "HiFi", "ConDuck"},
+	{"Hfp",                   "HiFi", "ConDuck"},
+	{"SDARS Tuner Local AMP", "HiFi", "SwitchNull"},
+	{"Record",                "Navigation", "ConMix"},
+	{"HiFi",                  "Navigation", "ConDuck"},
+	{"Navigation",            "Navigation", "SwitchNull"},
+	{"Hfp_wb",                "Navigation", "ConMix"},
+	{"Hfp",                   "Navigation", "ConMix"},
+	{"SDARS Tuner Local AMP", "Navigation", "ConDuck"},
+	{"Record",                "Hfp_wb", "SwitchNull"},
+	{"HiFi",                  "Hfp_wb", "SwitchCork"},
+	{"Navigation",            "Hfp_wb", "ConMix"},
+	{"Hfp_wb",                "Hfp_wb", "SwitchNull"},
+	{"Hfp",                   "Hfp_wb", "SwitchNull"},
+	{"SDARS Tuner Local AMP", "Hfp_wb", "SwitchNull"},
+	{"Record",                "Hfp", "SwitchNull"},
+	{"HiFi",                  "Hfp", "SwitchCork"},
+	{"Navigation",            "Hfp", "ConMix"},
+	{"Hfp_wb",                "Hfp", "SwitchNull"},
+	{"Hfp",                   "Hfp", "SwitchNull"},
+	{"SDARS Tuner Local AMP", "Hfp", "SwitchNull"},
+	{"Record",                "SDARS Tuner Local AMP", "Reject"},
+	{"HiFi",                  "SDARS Tuner Local AMP", "SwitchCork"},
+	{"Navigation",            "SDARS Tuner Local AMP", "ConMix"},
+	{"Hfp_wb",                "SDARS Tuner Local AMP", "ConMix"},
+	{"Hfp",                   "SDARS Tuner Local AMP", "ConMix"},
+	{"SDARS Tuner Local AMP", "SDARS Tuner Local AMP", "SwitchNull"},
+	{NULL, NULL, NULL}
+};
+
+/* {"name", "device", "ucm_verb", "num_channels", "sampling_rate", "fragment_size", "fragment_count", "format", "mmap"} */
 static agl_audio_sink_prop audio_sinks[] = {
-	{"MultiMedia1", "hw:0,0", "HiFi", 2, 48000, 4800, 4, "s16le"}
+	{"alsa_output.MultiMedia1", "hw:0,0", "HiFi", 2, 48000, 4800, 4, "s16le", 1},
+	{"alsa_output.MultiMedia2", "hw:0,1", "Navigation", 2, 48000, 4800, 4, "s16le", 1},
+	{"alsa_output.HfpDownlink", "hw:0,52", "Hfp_wb", 1, 16000, 240, 2, "s16le", 0},
+	{"alsa_output.HfpUplink", "hw:0,24", "Hfp_wb", 1, 16000, 240, 2, "s16le", 0},
+	{"alsa_output.sdars_tuner_hostless", "hw:0,50", "SDARS Tuner Local AMP", 2, 48000, 240, 2, "s16le", 0},
+	{NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0}
 };
 
 static agl_audio_source_prop audio_sources[] = {
-	{"MultiMedia1", "hw:0,0", "Record", 2, 48000, 4800, 4, "s16le"}
+	{"alsa_input.MultiMedia1", "hw:0,0", "Record", 2, 48000, 4800, 4, "s16le", 1},
+	{"alsa_input.HfpDownlink", "hw:0,23", "Hfp_wb", 1, 16000, 240, 2, "s16le", 0},
+	{"alsa_input.HfpUplink", "hw:0,24", "Hfp_wb", 1, 16000, 240, 2, "s16le", 0},
+	{"alsa_input.sdars_tuner_hostless", "hw:0,59", "SDARS Tuner Local AMP", 2, 48000, 240, 2, "s16le", 0},
+	{NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0}
 };
-
 
 bool use_default_configuration (struct userdata *u)
 {
@@ -336,6 +466,11 @@ bool use_default_configuration (struct userdata *u)
 	classmap_def *c;
 	typemap_def *t;
 	prior_def *p;
+	usecase_def *uc;
+	behavior_def *bm;
+	agl_audio_sink_prop sinkp;
+	agl_audio_source_prop sourcep;
+	int i;
 
 	pa_assert (u);
 
@@ -355,6 +490,28 @@ bool use_default_configuration (struct userdata *u)
 
 	for (p = priormap; p->class; p++)
 		agl_router_assign_class_priority (u, p->class, p->priority);
+
+	for (uc = usecasemap; uc->media_role; uc++)
+		agl_snd_card_utils_add_usecasemap (uc->media_role, uc->ucm_verb);
+
+	for (bm = behaviorMatrix; bm->initcase; bm++)
+		agl_router_add_behavior_matrix (u, bm->initcase, bm->triggercase, bm->behavior);
+
+	for (i = 0; ; i++)
+	{
+		sinkp = audio_sinks[i];
+		if (sinkp.name == NULL)
+			break;
+		agl_snd_card_utils_add_sink_prop (&sinkp);
+	}
+
+	for (i = 0; ; i++)
+	{
+		sourcep = audio_sources[i];
+		if (sourcep.name == NULL)
+			break;
+		agl_snd_card_utils_add_source_prop (&sourcep);
+	}
 
 	return true;
 }

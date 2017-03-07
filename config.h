@@ -36,7 +36,7 @@ typedef struct {
 	agl_direction type;		/* agl_input/agl_output */
 	const char *name;
 	const char *node_desc;
-	agl_rtgroup_accept_t accept;
+	agl_acceptset *accept;
 	agl_rtgroup_effect_t effect;
 } rtgroup_def;
 
@@ -59,6 +59,17 @@ typedef struct {
 	agl_node_type class;
 	int priority;
 } prior_def;
+
+typedef struct {
+	const char *media_role;
+	const char *ucm_verb;
+} usecase_def;
+
+typedef struct {
+	const char *initcase;
+	const char *triggercase;
+	const char *behavior;
+} behavior_def;
 
 const char *agl_config_file_get_path (const char *, const char *, char *, size_t);
 bool agl_config_parse_file (struct userdata *, const char *);
