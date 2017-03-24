@@ -27,6 +27,8 @@
 #include "switch.h"
 #include "node.h"
 
+//#define USE_LOOPBACK
+
 static bool setup_default_dev2stream_link(struct userdata *u,
                                                agl_node *from,
                                                agl_node *to)
@@ -65,6 +67,47 @@ static bool setup_default_dev2stream_link(struct userdata *u,
 	return true;
 }
 
+static bool setup_default_stream2dev_link(struct userdata *u,
+                                               agl_node *from,
+                                               agl_node *to)
+{
+	pa_core    *core;
+	pa_sink        *sink;
+	pa_sink_input *sin;
+
+	pa_assert(u);
+	pa_assert(from);
+	pa_assert(to);
+	pa_assert((core = u->core));
+
+	sink = agl_utils_get_alsa_sink(u,to->paname);
+	if (!sink)  {
+		pa_log_error("sink output not found!!!!");
+		sink = agl_utils_get_primary_alsa_sink (u);
+		if (!sink) {
+			pa_log_debug("can't route '%s': no sink", to->amname);
+			return false;
+		}
+	}
+
+	if (from->paidx == PA_IDXSET_INVALID) {
+		pa_log_debug("can't route '%s': no sink-input", from->amname);
+		return false;
+	}
+
+	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, from->paidx))) {
+		pa_log_debug("can't find sink input for '%s'", from->amname);
+		return false;
+	}
+
+	pa_log_debug("direct route: sink->input.%d -> sink.%d",
+	             sin->index, sink->index);
+
+	if (pa_sink_input_move_to(sin, sink, false) < 0)
+		return false;
+
+	return true;
+}
 
 bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 {
@@ -92,8 +135,12 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 					break;
 				/* STREAM TO DEVICE : OK */
 				case agl_device:
+#ifndef USE_LOOPBACK
 					//if (!setup_explicit_stream2dev_link (u, from, to))
 					//	return false;
+					if (!setup_default_stream2dev_link (u, from, to))
+						return false;
+#else
 					sink = agl_utils_get_alsa_sink (u, to->paname);
 					if (!sink) {
 						pa_log("sink output not found!!!!");
@@ -102,6 +149,7 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 					}
 					source = agl_utils_get_null_source (u, from->nullsink);
 					from->loopnode = agl_loopnode_create (u, AGL_LOOPNODE_SINK, from->index, source->index, sink->index);
+#endif
 					break;
 				/* DEFAULT */
 				default:
@@ -163,11 +211,16 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 				switch (from->implement) {
 					/* STREAM TO DEVICE : OK */
 					case agl_stream:
+#ifndef USE_LOOPBACK
+						if (!setup_default_stream2dev_link (u, from, to))
+							return false;
+#else
 						sink = agl_utils_get_alsa_sink (u, to->paname);
 						if (!sink) break;
 						source = agl_utils_get_null_source (u, from->nullsink);
 
 						from->loopnode = agl_loopnode_create (u, AGL_LOOPNODE_SINK, from->index, source->index, sink->index);
+#endif
 						break;
 					/* DEVICE TO DEVICE : OK */
 					case agl_device:
@@ -203,9 +256,14 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 				return false;
 			}
 
+#ifndef USE_LOOPBACK
+			if (!setup_default_stream2dev_link (u, from, to))
+				return false;
+#else
 			sink = agl_utils_get_primary_alsa_sink (u);
 			source = agl_utils_get_null_source (u, from->nullsink);
 			from->loopnode = agl_loopnode_create (u, AGL_LOOPNODE_SINK, from->index, source->index, sink->index);
+#endif
 		}
 	}
 
