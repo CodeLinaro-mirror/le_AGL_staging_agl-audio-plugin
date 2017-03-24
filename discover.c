@@ -752,6 +752,7 @@ void agl_discover_add_sink_input (struct userdata *u, pa_sink_input *sinp)
 	node = agl_node_get_from_client (u, sinp->client,sinp, agl_input);
 	if (!node) return;
 
+	node->paidx   = sinp->index;
 	 /* start routing */
 	agl_router_register_node (u, node);
 
