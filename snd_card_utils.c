@@ -381,7 +381,7 @@ static pa_hook_result_t agl_snd_card_utils_sink_state_changed_cb (void *hook_dat
 				void *call_data,
 				void *slot_data)
 {
-	const char *ucm_verb, *role;
+	const char *ucm_verb, *dev_class, *role;
 	int err = 0;
 
 	pa_log_info("Callback received for sink_state_changed");
@@ -389,6 +389,11 @@ static pa_hook_result_t agl_snd_card_utils_sink_state_changed_cb (void *hook_dat
 	struct userdata *u = (struct userdata *)slot_data;
 
 	if (data->state != PA_SINK_SUSPENDED)
+		goto sink_state_changed_end;
+
+	/* Bypass null sinks with device.class "abstract" */
+	dev_class = pa_proplist_gets(data->proplist, PA_PROP_DEVICE_CLASS);
+	if (!pa_streq(dev_class, "sound"))
 		goto sink_state_changed_end;
 
 	/* FIXME: Find media role from sink name, and
@@ -1027,6 +1032,9 @@ char *agl_snd_card_utils_get_media_role_from_sink_name(const char *sink_name)
 	char *ret_role = NULL;
 	char *ucm_verb = agl_snd_card_utils_get_ucm_verb_from_sink_name(sink_name);
 
+	if (!ucm_verb)
+		return ret_role;
+
 	while (usecasemap_node != NULL) {
 		if (!strncmp(ucm_verb, usecasemap_node->usecasemap.ucm_verb, strlen(ucm_verb))) {
 			ret_role = usecasemap_node->usecasemap.media_role;
@@ -1043,6 +1051,9 @@ char *agl_snd_card_utils_get_media_role_from_source_name(const char *source_name
 	agl_audio_usecasemap_node *usecasemap_node = usecasemap_list_head;
 	char *ret_role = NULL;
 	char *ucm_verb = agl_snd_card_utils_get_ucm_verb_from_source_name(source_name);
+
+	if (!ucm_verb)
+		return ret_role;
 
 	while (usecasemap_node != NULL) {
 		if (!strncmp(ucm_verb, usecasemap_node->usecasemap.ucm_verb, strlen(ucm_verb))) {
