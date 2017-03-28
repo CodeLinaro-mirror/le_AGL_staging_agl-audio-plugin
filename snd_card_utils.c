@@ -163,7 +163,7 @@ end:
 /* Inactivate a ucm verb by set SND_USE_CASE_VERB_INACTIVE */
 static int agl_snd_utils_inactivate_verb (struct userdata *u, const char *ucm_verb)
 {
-	const char **ucm_mod_list;
+	const char **ucm_mod_list = NULL;
 	int ucm_mod_list_size, err = 0;
 
 	ucm_mod_list_size = snd_use_case_get_list(u->ucm_mgr,
