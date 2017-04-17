@@ -229,65 +229,97 @@ void agl_utils_volume_ramp (struct userdata *u, struct agl_null_sink *ns, bool u
 	pa_sink_input_set_volume_ramp (sinp, &rampvol, true);
 }
 
-void agl_utils_volume_duck (struct userdata *u, struct agl_null_sink *ns, bool up)
+void agl_utils_volume_duck (struct userdata *u, struct agl_node *node, bool up)
 {
-	pa_sink *sink;
-	sink = agl_utils_get_null_sink (u, ns);
-	pa_cvolume cv = *pa_sink_get_volume (sink, false);
+	pa_core    *core;
+	pa_sink_input *sin;
+
+	pa_assert(u);
+	pa_assert(node);
+	pa_assert((core = u->core));
+
+	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+		pa_log_error("can't find sink input for '%s'", node->amname);
+		return;
+	}
+	/* force set to 0 to avoid invalid restore */
+	sin->save_volume = false;
+	sin->save_muted = false;
+	pa_cvolume cv = *pa_sink_input_get_volume (sin, &cv, false);
 	if (up)
 		pa_cvolume_dec (&cv, PA_VOLUME_NORM/2);
 	else
 		pa_cvolume_inc (&cv, PA_VOLUME_NORM/2);
-	pa_sink_set_volume (sink, &cv, true, false);
+	pa_sink_input_set_volume (sin, &cv, false, false);
 }
 
-void agl_utils_volume_mute (struct userdata *u, struct agl_null_sink *ns, bool up)
+void agl_utils_volume_mute (struct userdata *u, struct agl_node *node, bool up)
 {
-	pa_sink *sink;
-	sink = agl_utils_get_null_sink (u, ns);
-	pa_sink_set_mute(sink, up, false);
+	pa_core    *core;
+	pa_sink_input *sin;
+
+	pa_assert(u);
+	pa_assert(node);
+	pa_assert((core = u->core));
+
+	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+		pa_log_error("can't find sink input for '%s'", node->amname);
+		return;
+	}
+	pa_sink_input_set_mute(sin, up, false);
 }
 
-void agl_utils_cork (struct userdata *u, struct agl_null_sink *ns, bool up)
+void agl_utils_cork (struct userdata *u, struct agl_node *node, bool up)
 {
 	pa_core *core;
-	pa_sink *sink;
-	pa_sink_input *sinp;
-	uint32_t index;
+	pa_sink_input *sin;
 
 	pa_assert (u);
+	pa_assert(node);
 	pa_assert_se (core = u->core);
 
-	sink = agl_utils_get_null_sink (u, ns);
-
+	/* FIXME: application should handle cork event process */
+	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+		pa_log_error("can't find sink input for '%s'", node->amname);
+		return;
+	}
 	if (up) {
-		PA_IDXSET_FOREACH(sinp, core->sink_inputs, index) {
-			if(sinp && sinp->sink == sink)
-				pa_sink_input_send_event(sinp, PA_STREAM_EVENT_REQUEST_CORK, NULL);
-		}
+		pa_sink_input_send_event(sin, PA_STREAM_EVENT_REQUEST_CORK, NULL);
 	}
 	else {
-		PA_IDXSET_FOREACH(sinp, core->sink_inputs, index) {
-			if(sinp && sinp->sink == sink)
-				pa_sink_input_send_event(sinp, PA_STREAM_EVENT_REQUEST_UNCORK, NULL);
-		}
+		pa_sink_input_send_event(sin, PA_STREAM_EVENT_REQUEST_UNCORK, NULL);
 	}
 }
 
 void agl_utils_switch2null (struct userdata *u, struct agl_node *node, const char *name, bool up)
 {
+	pa_core *core;
 	pa_sink *sink;
 	pa_source *source;
+	pa_sink_input *sin;
+
+	pa_assert(u);
+	pa_assert(node);
+	pa_assert((core = u->core));
+
+	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+		pa_log_error("can't find sink input for '%s'", node->amname);
+		return;
+	}
 
 	if (up) {
-		agl_loopnode_destroy (u, node->loopnode);
-		node->loopnode = NULL;
+		sink = agl_utils_get_null_sink (u, node->nullsink);
+		if (pa_sink_input_move_to(sin, sink, false) < 0) {
+			pa_log_error("move input to %s failed!", sink->name);
+			return;
+		}
 	}
 	else {
 		sink = agl_utils_get_alsa_sink (u, name);
-		pa_log_debug("switched sink name is %s", sink->name);
-		source = agl_utils_get_null_source (u, node->nullsink);
-		node->loopnode = agl_loopnode_create (u, AGL_LOOPNODE_SINK, node->index, source->index, sink->index);
+		if (pa_sink_input_move_to(sin, sink, false) < 0) {
+			pa_log_error("move input to %s failed!", sink->name);
+			return;
+		}
 	}
 }
 

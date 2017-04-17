@@ -225,6 +225,37 @@ const char *agl_node_direction_str (agl_direction direction)
 	}
 }
 
+/* FIXME: This should be done through config parsing */
+const char *agl_node_usecase_str (agl_node *node)
+{
+	if (!node)
+		return NULL;
+
+	agl_direction direction = node->direction;
+	agl_node_type type = node->type;
+	switch (type) {
+		case agl_player:
+			if (direction == agl_input)
+				return "HiFi";
+			else if (direction == agl_output)
+				return "Record";
+			else
+				return NULL;
+		case agl_navigator:
+			return "Navigation";
+		case agl_hfp_wb_downlink:
+		case agl_hfp_wb_uplink:
+			return "Hfp_wb";
+		case agl_hfp_downlink:
+		case agl_hfp_uplink:
+			return "Hfp";
+		case agl_sdars_tuner_local_amp:
+			return "SDARS Tuner Local AMP";
+		default:
+			return NULL;
+	}
+}
+
 agl_node *agl_node_get_from_data (struct userdata *u, agl_direction type, void *data)
 {
 	pa_sink_input_new_data *sinp_data;
@@ -249,7 +280,14 @@ agl_node *agl_node_get_from_data (struct userdata *u, agl_direction type, void *
 				return node;
 		}
 	/* output (= source_output) TODO */
-	/*} else {*/
+	} else {
+		sout_data = (pa_source_output_new_data *) data;
+		PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
+			if ((node->client == sout_data->client)
+				&&((node->type) ==  agl_classify_guess_stream_node_type (u, sout_data->proplist))
+				&& (node->direction == type))
+				return node;
+		}
 	}
 
 	return NULL;

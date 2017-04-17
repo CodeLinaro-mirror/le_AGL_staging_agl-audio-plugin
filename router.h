@@ -81,6 +81,12 @@ struct agl_connection {
 	uint32_t from;     /**< source node index */
 	uint32_t to;       /**< destination node index */
 	uint32_t stream;   /**< index of the sink-input to be routed */
+	agl_node *node;
+	agl_behavior_type behavior;
+	agl_rtgroup_effect_t effect; /**< function pointer, custom action such as volume up, down */
+	agl_rtgroup_effect_t suppress; /**< function pointer, custom action such as switch null, cork */
+	agl_connection *guest; 	/**< guest is the connect that suppressed by current connect */
+	agl_connection *host;   /**< host is the connect that suppress current connect */
 };
 
 agl_router *agl_router_init (struct userdata *);
@@ -95,6 +101,7 @@ int agl_router_mute_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 int agl_router_cork_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 int agl_router_switch_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 int agl_router_switchoff_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
+int agl_router_mix_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 agl_rtgroup_effect_t agl_router_get_effect_fct (const char *);
 
 agl_acceptset *agl_acceptset_init ();
@@ -121,6 +128,7 @@ void agl_router_make_routing (struct userdata *);
 
 void implement_default_route (struct userdata *, agl_node *, agl_node *, uint32_t);
 agl_node *find_default_route (struct userdata *, agl_node *, uint32_t);
+void implement_route (struct userdata *u, agl_node *, agl_node *, uint32_t);
 void remove_routes (struct userdata *, agl_node *, agl_node*, uint32_t);
 
 #endif

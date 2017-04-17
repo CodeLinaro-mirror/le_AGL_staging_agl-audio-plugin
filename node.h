@@ -109,6 +109,7 @@ void agl_node_destroy (struct userdata *, agl_node *);
 agl_node_type agl_node_type_from_str (const char *);
 const char *agl_node_type_str (agl_node_type);
 const char *agl_node_direction_str (agl_direction);
+const char *agl_node_usecase_str (agl_node *);
 
 agl_node *agl_node_get_from_data (struct userdata *, agl_direction, void *);
 agl_node *agl_node_get_from_client (struct userdata *, pa_client *, void *data,agl_direction type);

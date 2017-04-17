@@ -39,9 +39,9 @@ pa_source *agl_utils_get_source (struct userdata *u, struct agl_null_source *ns)
 
 pa_source *agl_utils_get_null_source (struct userdata *u, struct agl_null_sink *ns);
 void agl_utils_volume_ramp (struct userdata *, struct agl_null_sink *, bool);
-void agl_utils_volume_duck (struct userdata *, struct agl_null_sink *, bool);
-void agl_utils_volume_mute (struct userdata *, struct agl_null_sink *, bool);
-void agl_utils_cork (struct userdata *, struct agl_null_sink *, bool);
+void agl_utils_volume_duck (struct userdata *, struct agl_node *, bool);
+void agl_utils_volume_mute (struct userdata *, struct agl_node *, bool);
+void agl_utils_cork (struct userdata *, struct agl_node *, bool);
 void agl_utils_switch2null (struct userdata *, struct agl_node *, const char *, bool);
 
  /* general helper functions */ 

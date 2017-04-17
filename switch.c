@@ -27,8 +27,6 @@
 #include "switch.h"
 #include "node.h"
 
-//#define USE_LOOPBACK
-
 static bool setup_default_dev2stream_link(struct userdata *u,
                                                agl_node *from,
                                                agl_node *to)
@@ -135,21 +133,10 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 					break;
 				/* STREAM TO DEVICE : OK */
 				case agl_device:
-#ifndef USE_LOOPBACK
 					//if (!setup_explicit_stream2dev_link (u, from, to))
 					//	return false;
 					if (!setup_default_stream2dev_link (u, from, to))
 						return false;
-#else
-					sink = agl_utils_get_alsa_sink (u, to->paname);
-					if (!sink) {
-						pa_log("sink output not found!!!!");
-						sink = agl_utils_get_primary_alsa_sink (u);
-						//break;
-					}
-					source = agl_utils_get_null_source (u, from->nullsink);
-					from->loopnode = agl_loopnode_create (u, AGL_LOOPNODE_SINK, from->index, source->index, sink->index);
-#endif
 					break;
 				/* DEFAULT */
 				default:
@@ -211,16 +198,8 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 				switch (from->implement) {
 					/* STREAM TO DEVICE : OK */
 					case agl_stream:
-#ifndef USE_LOOPBACK
 						if (!setup_default_stream2dev_link (u, from, to))
 							return false;
-#else
-						sink = agl_utils_get_alsa_sink (u, to->paname);
-						if (!sink) break;
-						source = agl_utils_get_null_source (u, from->nullsink);
-
-						from->loopnode = agl_loopnode_create (u, AGL_LOOPNODE_SINK, from->index, source->index, sink->index);
-#endif
 						break;
 					/* DEVICE TO DEVICE : OK */
 					case agl_device:
@@ -256,14 +235,8 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 				return false;
 			}
 
-#ifndef USE_LOOPBACK
 			if (!setup_default_stream2dev_link (u, from, to))
 				return false;
-#else
-			sink = agl_utils_get_primary_alsa_sink (u);
-			source = agl_utils_get_null_source (u, from->nullsink);
-			from->loopnode = agl_loopnode_create (u, AGL_LOOPNODE_SINK, from->index, source->index, sink->index);
-#endif
 		}
 	}
 
