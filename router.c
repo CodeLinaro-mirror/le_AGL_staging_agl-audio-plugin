@@ -390,6 +390,28 @@ agl_behavior_type agl_behavior_type_from_str (const char *str)
 	return type;
 }
 
+static const char *get_behavior_name (agl_behavior_type behavior)
+{
+	switch (behavior) {
+		case agl_behavior_type_reject:
+			return "Reject";
+		case agl_behavior_type_switchoff:
+			return "SwitchOff";
+		case agl_behavior_type_swithcork:
+			return "SwitchCork";
+		case agl_behavior_type_switchnull:
+			return "SwitchNull";
+		case agl_behavior_type_conmute:
+			return "ConMute";
+		case agl_behavior_type_conduck:
+			return "ConDuck";
+		case agl_behavior_type_conmix:
+			return "ConMix";
+		default:
+			return NULL;
+	}
+}
+
 	/*
 	hashmap       | key         |  value
 	--------------+-------------+----------
@@ -979,6 +1001,7 @@ static void assign_effect(agl_connection *conn, agl_behavior_type behavior)
 	conn->behavior = behavior;
 
 	link_behavior(&conn->effect, behavior);
+	conn->effect_name = get_behavior_name(behavior);
 }
 
 static void assign_suppress(agl_connection *conn, agl_connection *target,
@@ -990,8 +1013,11 @@ static void assign_suppress(agl_connection *conn, agl_connection *target,
 		behavior = agl_behavior_type_switchoff;
 
 	link_behavior(&conn->suppress, behavior);
+	conn->suppress_name = get_behavior_name(behavior);
 	conn->guest = target;
-	target->host = conn;
+	conn->guest_idx = target->node->index;
+	conn->guest->host = conn;
+	conn->guest->host_idx = conn->node->index;
 }
 
 static void update_effect (struct userdata *u, agl_connection *conn, int up)
@@ -1042,6 +1068,42 @@ static void update_behavior_list (struct userdata *u, agl_dlist *end, int up)
 	}
 }
 
+void print_route (struct userdata *u)
+{
+	agl_router *router;
+	agl_dlist *head;
+	agl_connection *pos, *n;
+
+	pa_assert_se (router = u->router);
+	pa_assert_se (head = &router->connlist);
+
+	pa_log_debug("%s begin:", __func__);
+
+	if (head->next == head)
+		goto exit;
+
+	AGL_DLIST_FOR_EACH_SAFE(agl_connection, link, pos, n, head) {
+		/* Update the connection status and print */
+		if (!pos->effect)
+			pos->effect_name = NULL;
+		if (!pos->guest) {
+			pos->suppress_name = NULL;
+			pos->guest_idx = 0;
+		} else {
+			pos->guest_idx = pos->guest->node->index;
+		}
+		if (!pos->host)
+			pos->host_idx = 0;
+		else
+			pos->host_idx = pos->host->node->index;
+		pa_log_debug("%s node:(%d,%s,%s,%s,%d,%d)", __func__,
+			pos->idx, pos->usecase, pos->effect_name,
+			pos->suppress_name, pos->guest_idx, pos->host_idx);
+	}
+exit:
+	pa_log_debug("%s end.", __func__);
+}
+
 static void setup_link (struct userdata *u, agl_node *start, agl_node *end)
 {
 	if (start->direction == agl_input) {
@@ -1049,6 +1111,7 @@ static void setup_link (struct userdata *u, agl_node *start, agl_node *end)
 	} else {
 		agl_switch_setup_link (u, end, start);
 	}
+	print_route(u);
 }
 
 static void teardown_link (struct userdata *u, agl_node *start, agl_node *end)
@@ -1058,6 +1121,7 @@ static void teardown_link (struct userdata *u, agl_node *start, agl_node *end)
 	} else {
 		agl_switch_teardown_link (u, end, start);
 	}
+	print_route(u);
 }
 
 void implement_route (struct userdata *u,
@@ -1075,6 +1139,8 @@ void implement_route (struct userdata *u,
 
 	trigger = pa_xnew0(agl_connection, 1);
 	trigger->node = start;
+	trigger->idx = start->index;
+	trigger->usecase = agl_node_usecase_str(start);
 
 	pa_log_debug("%s get foreground", __func__);
 	foreground = conn_find_foreground(u);

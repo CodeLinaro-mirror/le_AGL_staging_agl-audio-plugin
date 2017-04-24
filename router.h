@@ -87,6 +87,12 @@ struct agl_connection {
 	agl_rtgroup_effect_t suppress; /**< function pointer, custom action such as switch null, cork */
 	agl_connection *guest; 	/**< guest is the connect that suppressed by current connect */
 	agl_connection *host;   /**< host is the connect that suppress current connect */
+	uint32_t idx;
+	uint32_t guest_idx;
+	uint32_t host_idx;
+	const char *usecase;
+	const char *effect_name;
+	const char *suppress_name;
 };
 
 agl_router *agl_router_init (struct userdata *);
