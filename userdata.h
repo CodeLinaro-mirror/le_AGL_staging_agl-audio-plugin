@@ -26,6 +26,7 @@
 #include <pulsecore/core.h>
 #include <pulsecore/module.h>
 #include <alsa/use-case.h> /* for UCM */
+#include <pulse/pulseaudio.h>
 
 #define AM_ID_INVALID 65535		/* invalid state in several places */
 
@@ -86,6 +87,7 @@ typedef enum agl_node_type {
 	agl_application_class_begin,
 	agl_radio = agl_application_class_begin,
 	agl_player,
+	agl_recorder,
 	agl_navigator,
 	agl_game,
 	agl_browser,

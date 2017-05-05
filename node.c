@@ -160,6 +160,8 @@ agl_node_type agl_node_type_from_str (const char *str)
 		type = agl_radio;
 	else if (pa_streq (str, "agl_player"))
 		type = agl_player;
+	else if (pa_streq (str, "agl_recorder"))
+		type = agl_recorder;
 	else if (pa_streq (str, "agl_navigator"))
 		type = agl_navigator;
 	else if (pa_streq (str, "agl_game"))
@@ -198,6 +200,7 @@ const char *agl_node_type_str (agl_node_type type)
 		case agl_node_type_unknown: return "Unknown";
 		case agl_radio:             return "Radio";
 		case agl_player:            return "Player";
+		case agl_recorder:          return "Recorder";
 		case agl_navigator:         return "Navigator";
 		case agl_game:              return "Game";
 		case agl_browser:           return "Browser";
@@ -235,12 +238,9 @@ const char *agl_node_usecase_str (agl_node *node)
 	agl_node_type type = node->type;
 	switch (type) {
 		case agl_player:
-			if (direction == agl_input)
-				return "HiFi";
-			else if (direction == agl_output)
-				return "Record";
-			else
-				return NULL;
+			return "HiFi";
+		case agl_recorder:
+			return "Record";
 		case agl_navigator:
 			return "Navigation";
 		case agl_hfp_wb_downlink:
@@ -275,7 +275,7 @@ agl_node *agl_node_get_from_data (struct userdata *u, agl_direction type, void *
 		sinp_data = (pa_sink_input_new_data *) data;
 		PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
 			if ((node->client == sinp_data->client)
-				&&((node->type) ==  agl_classify_guess_stream_node_type (u, sinp_data->proplist))
+				&&((node->type) ==  agl_classify_guess_stream_node_type (u, sinp_data->proplist, node->direction))
 				&& (node->direction == type))
 				return node;
 		}
@@ -284,7 +284,7 @@ agl_node *agl_node_get_from_data (struct userdata *u, agl_direction type, void *
 		sout_data = (pa_source_output_new_data *) data;
 		PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
 			if ((node->client == sout_data->client)
-				&&((node->type) ==  agl_classify_guess_stream_node_type (u, sout_data->proplist))
+				&&((node->type) ==  agl_classify_guess_stream_node_type (u, sout_data->proplist, node->direction))
 				&& (node->direction == type))
 				return node;
 		}
@@ -309,7 +309,7 @@ agl_node *agl_node_get_from_client (struct userdata *u, pa_client *client, void 
 		sinp_data = (pa_sink_input *) data;
 		PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
 			if ((node->client == client)
-				&& ((node->type) == agl_classify_guess_stream_node_type (u, sinp_data->proplist))
+				&& ((node->type) == agl_classify_guess_stream_node_type (u, sinp_data->proplist, node->direction))
 				&& (node->direction == type))
 				return node;
 		}
@@ -317,7 +317,7 @@ agl_node *agl_node_get_from_client (struct userdata *u, pa_client *client, void 
 		sout_data = (pa_source_output *) data;
 		PA_IDXSET_FOREACH(node, nodeset->nodes, index) {
 			if ((node->client == client)
-				&& ((node->type) == agl_classify_guess_stream_node_type (u, sout_data->proplist))
+				&& ((node->type) == agl_classify_guess_stream_node_type (u, sout_data->proplist, node->direction))
 				&& (node->direction == type))
 				return node;
 		}

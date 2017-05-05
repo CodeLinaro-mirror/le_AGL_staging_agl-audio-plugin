@@ -291,8 +291,8 @@ static rtgroup_def rtgroups[] = {
 	},
 
 	{ agl_output,
-	  "Player",
-	  "alsa_output.MultiMedia1",
+	  "Recorder",
+	  "alsa_input.MultiMedia1",
 	  NULL,
 	  NULL
 	},
@@ -351,41 +351,43 @@ static rtgroup_def rtgroups[] = {
 
 static classmap_def classmap[] = {
 	{ agl_player,	0, agl_input, "Player" },
-	{ agl_player,	0, agl_output, "Player" },
+	{ agl_recorder,	0, agl_output, "Recorder" },
 	{ agl_navigator,0, agl_input, "Navigator" },
 	{ agl_hfp_wb_downlink,	0, agl_input, "HfpDownlink" },
-	{agl_hfp_wb_downlink, 0, agl_output, "HfpDownlink"},
-	{agl_hfp_wb_uplink, 0, agl_input, "HfpUplink"},
-	{agl_hfp_wb_uplink, 0, agl_output, "HfpUplink"},
-	{agl_hfp_downlink, 0, agl_input, "HfpDownlink"},
-	{agl_hfp_downlink, 0, agl_output, "HfpDownlink"},
-	{agl_hfp_uplink, 0, agl_input, "HfpUplink"},
-	{agl_hfp_uplink, 0, agl_output, "HfpUplink"},
-	{agl_sdars_tuner_local_amp, 0, agl_input, "SDARS_tuner_local_amp"},
-	{agl_sdars_tuner_local_amp, 0, agl_output, "SDARS_tuner_local_amp"},
+	{ agl_hfp_wb_downlink, 0, agl_output, "HfpDownlink" },
+	{ agl_hfp_wb_uplink, 0, agl_input, "HfpUplink" },
+	{ agl_hfp_wb_uplink, 0, agl_output, "HfpUplink" },
+	{ agl_hfp_downlink, 0, agl_input, "HfpDownlink" },
+	{ agl_hfp_downlink, 0, agl_output, "HfpDownlink" },
+	{ agl_hfp_uplink, 0, agl_input, "HfpUplink" },
+	{ agl_hfp_uplink, 0, agl_output, "HfpUplink" },
+	{ agl_sdars_tuner_local_amp, 0, agl_input, "SDARS_tuner_local_amp" },
+	{ agl_sdars_tuner_local_amp, 0, agl_output, "SDARS_tuner_local_amp" },
 	{ agl_node_type_unknown, 0, agl_direction_unknown, NULL }
 };
 
 static typemap_def typemap[] = {
 	{ "music", agl_player },
+    { "record", agl_recorder  },
 	{ "navi", agl_navigator },
-	{"hfp_wb_downlink", agl_hfp_wb_downlink},
-	{"hfp_wb_uplink", agl_hfp_wb_uplink},
-	{"hfp_downlink", agl_hfp_downlink},
-	{"hfp_uplink", agl_hfp_uplink},
-	{"sdars_tuner_local_amp", agl_sdars_tuner_local_amp},
+	{ "hfp_wb_downlink", agl_hfp_wb_downlink },
+	{ "hfp_wb_uplink", agl_hfp_wb_uplink },
+	{ "hfp_downlink", agl_hfp_downlink },
+	{ "hfp_uplink", agl_hfp_uplink },
+	{ "sdars_tuner_local_amp", agl_sdars_tuner_local_amp },
 	{ NULL, agl_node_type_unknown }
 };
 
 static prior_def priormap[] = {
-	{ agl_navigator, 2 },
+	{ agl_navigator, 3 },
 	{ agl_player,	 1 },
-	{agl_hfp_wb_downlink, 4},
-	{agl_hfp_wb_uplink, 4},
-	{agl_hfp_downlink, 4},
-	{agl_hfp_uplink, 4},
-	{agl_sdars_tuner_local_amp, 1},
-	{ agl_node_type_unknown, 0}
+    { agl_recorder, 2 },
+	{ agl_hfp_wb_downlink, 4 },
+	{ agl_hfp_wb_uplink, 4 },
+	{ agl_hfp_downlink, 4 },
+	{ agl_hfp_uplink, 4 },
+	{ agl_sdars_tuner_local_amp, 1 },
+	{ agl_node_type_unknown, 0 }
 };
 
 static usecase_def usecasemap[] = {
@@ -404,7 +406,7 @@ static usecase_def usecasemap[] = {
 static behavior_def behaviorMatrix[] = {
 	{"Record",                "Record", "SwitchOff"},
 	{"HiFi",                  "Record", "SwitchCork"},
-	{"Navigation",            "Record", "SwitchNull"},
+	{"Navigation",            "Record", "ConMix"},
 	{"Hfp_wb",                "Record", "Reject"},
 	{"Hfp",                   "Record", "Reject"},
 	{"SDARS Tuner Local AMP", "Record", "SwitchNull"},

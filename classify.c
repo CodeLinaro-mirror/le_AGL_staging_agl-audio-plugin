@@ -25,11 +25,11 @@
 #include "classify.h"
 #include "node.h"
 
-agl_node_type agl_classify_guess_stream_node_type (struct userdata *u,  pa_proplist *pl)
+agl_node_type agl_classify_guess_stream_node_type (struct userdata *u,  pa_proplist *pl, agl_direction  direction)
 {
 	agl_nodeset *ns;
 	agl_nodeset_map *map;
-	agl_node_type type;
+	agl_node_type type = agl_node_type_unknown;
 	const char *role;
 
 	pa_assert (u);
@@ -38,8 +38,12 @@ agl_node_type agl_classify_guess_stream_node_type (struct userdata *u,  pa_propl
 
 	role = pa_proplist_gets (pl, PA_PROP_MEDIA_ROLE);
 
-	if (!role)
-		type = agl_player;
+	if (!role) {
+		if (direction == agl_input)
+			type = agl_player;
+		else if (direction == agl_output)
+			type = agl_recorder;
+	}
 
 	 /* ask the configuration, see defaults in "config.c" */
 	else if (map = pa_hashmap_get (ns->roles, role))
@@ -49,6 +53,8 @@ agl_node_type agl_classify_guess_stream_node_type (struct userdata *u,  pa_propl
 		type = agl_radio;
 	else if (pa_streq (role, "music"))
 		type = agl_player;
+	else if (pa_streq (role, "record"))
+		type = agl_recorder;
 	else if (pa_streq (role, "navi"))
 		type = agl_navigator;
 	else if (pa_streq (role, "game"))
@@ -75,8 +81,10 @@ agl_node_type agl_classify_guess_stream_node_type (struct userdata *u,  pa_propl
 		type = agl_hfp_uplink;
 	else if (pa_streq (role, "sdars_tuner_local_amp"))
 		type = agl_sdars_tuner_local_amp;
-	else
+	else if (direction == agl_input)
 		type = agl_player;
+	else if (direction == agl_output)
+		type = agl_recorder;
 
 	return type;
 }

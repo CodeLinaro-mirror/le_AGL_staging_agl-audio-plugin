@@ -597,7 +597,7 @@ bool agl_discover_preroute_sink_input(struct userdata *u, pa_sink_input_new_data
 		node = agl_node_create (u, NULL);
 		node->direction = agl_input;
 		node->implement = agl_stream;
-		node->type = agl_classify_guess_stream_node_type (u, pl);
+		node->type = agl_classify_guess_stream_node_type (u, pl, node->direction);
 		node->visible = true;
 		node->available = true;
 		node->ignore = true; /* gets ignored initially */
@@ -736,6 +736,43 @@ void agl_discover_register_source_output (struct userdata *u, pa_source_output *
 	client_proplist = sout->client ? sout->client->proplist : NULL;
 
 	pa_log_debug("registering output stream '%s'", name);
+
+	/* we could autodetect source type by using:
+	 *	- PA_PROP_APPLICATION_PROCESS_ID;
+	 *	- PA_PROP_APPLICATION_PROCESS_BINARY;
+	 *	- PA_PROP_APPLICATION_NAME;
+	 *	- ...
+	but let us assume "agl_recorder" for now */
+	type = agl_recorder;
+
+	/* this sets our routing properties on the source, which are :
+	 *	#define PA_PROP_ROUTING_CLASS_NAME "routing.class.name"
+	 *	#define PA_PROP_ROUTING_CLASS_ID   "routing.class.id"
+	 *	#define PA_PROP_ROUTING_METHOD     "routing.method" */
+	agl_utils_set_stream_routing_properties (pl, type, NULL);
+
+	/* we now create a new node for this source */
+	memset (&node_data, 0, sizeof(node_data));
+	node_data.key = key;
+	node_data.direction = agl_output;
+	node_data.implement = agl_stream;
+	node_data.channels  = sout->channel_map.channels;
+	node_data.type      = type;
+	node_data.zone      = agl_utils_get_zone (sout->proplist, client_proplist);
+	node_data.visible   = true;
+	node_data.available = true;
+	node_data.amname    = pa_proplist_gets (pl, "resource.set.appid");
+	node_data.amdescr   = pa_proplist_gets (pl, PA_PROP_MEDIA_NAME);
+	node_data.amid      = AM_ID_INVALID;
+	node_data.paname    = (char *)name;
+	node_data.paidx     = sout->index;
+	/*node_data.rset.id   = pa_utils_get_rsetid (pl, idbuf, sizeof(idbuf));*/
+
+	role = pa_proplist_gets (sout->proplist, PA_PROP_MEDIA_ROLE);
+
+	node = create_node (u, &node_data, NULL);
+	pa_assert (node);
+	agl_discover_add_node_to_ptr_hash (u, sout, node);
 }
 
 void agl_discover_add_sink_input (struct userdata *u, pa_sink_input *sinp) 
@@ -816,7 +853,7 @@ bool agl_discover_preroute_source_output(struct userdata *u, pa_source_output_ne
 		node = agl_node_create (u, NULL);
 		node->direction = agl_output;
 		node->implement = agl_stream;
-		node->type = agl_classify_guess_stream_node_type (u, pl);
+		node->type = agl_classify_guess_stream_node_type (u, pl, node->direction);
 		node->visible = true;
 		node->available = true;
 		node->ignore = true; /* gets ignored initially */

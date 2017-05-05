@@ -232,7 +232,6 @@ int agl_router_switchoff_effect (struct userdata *u, agl_rtgroup *rtg, agl_node 
 	pa_assert (node);
 	pa_assert_se (core = u->core);
 
-	/* FIXME: application should handle switchoff event process */
 	if(new) {
 		pa_log_debug("Apply switchoff effect...");
 		if (node->direction == agl_input) {
@@ -240,22 +239,54 @@ int agl_router_switchoff_effect (struct userdata *u, agl_rtgroup *rtg, agl_node 
 				pa_log_debug("can't find sink input for '%s'", node->amname);
 			}
 			else {
-				pa_log("Send right-lost event message...");
+				pa_log_debug("Send right-lost event message...");
 				pa_sink_input_send_event(sinp, PA_STREAM_EVENT_RIGHT_LOST, NULL);
 			}
-			//pa_sink_input_kill(sinp);
-			//pa_log_debug("killed sink-input.%d", sinp->index);
 		} else {
 			if (!(sout = pa_idxset_get_by_index(core->source_outputs, node->paidx))) {
 				pa_log_debug("can't find source output for '%s'", node->amname);
 			}
 			else {
-				pa_log("Send right-lost event message...");
+				pa_log_debug("Send right-lost event message...");
 				pa_source_output_send_event(sout, PA_STREAM_EVENT_RIGHT_LOST, NULL);
 			}
-			//pa_source_output_kill(sout);
-			//pa_log_debug("killed source-output.%d", sout->index);
 		}
+	}
+	return 1;
+}
+
+int agl_router_reject_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node, bool new)
+{
+	pa_core *core;
+	pa_sink_input *sinp;
+	pa_source_output *sout;
+	pa_client *client;
+
+	pa_assert (u);
+	pa_assert (node);
+	pa_assert_se (core = u->core);
+
+	if(new) {
+		pa_log_debug("Apply reject effect...");
+		if (node->direction == agl_input) {
+			if (!(sinp = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+				pa_log_debug("can't find sink input for '%s'", node->amname);
+				return 1;
+			}
+			else {
+				client = sinp->client;
+			}
+		} else {
+			if (!(sout = pa_idxset_get_by_index(core->source_outputs, node->paidx))) {
+				pa_log_debug("can't find source output for '%s'", node->amname);
+				return 1;
+			}
+			else {
+				client = sout->client;
+			}
+		}
+
+		pa_client_send_event(client, PA_STREAM_EVENT_RIGHT_LOST, NULL);
 	}
 	return 1;
 }
@@ -954,15 +985,6 @@ static agl_behavior_type get_behavior (struct userdata *u,
 
 	behavior = agl_router_get_behavior_type(u, init_case, trigger_case);
 
-	/* for record, either conmix or switch off is valid */
-	if (pa_streq(init_case, "Record")
-		|| pa_streq(trigger_case, "Record")) {
-		if (behavior_is_concurrent(behavior))
-			return agl_behavior_type_conmix;
-		else if (behavior_is_switch(behavior))
-			return agl_behavior_type_switchoff;
-	}
-
 	return behavior;
 }
 
@@ -1181,7 +1203,6 @@ void implement_route (struct userdata *u,
 				if (behavior == agl_behavior_type_switchoff) {
 					posi = conn_del(foreground);
 					trigger->guest = NULL;
-					/* FIXME: application should tear down fg link */
 				}
 				/* add connect as new foreground */
 				conn_add(posi, trigger);
@@ -1189,10 +1210,7 @@ void implement_route (struct userdata *u,
 			} else {
 				/* trigger priority is lower, reject */
 				pa_log_debug("%s branch [2]", __func__);
-				pa_log_debug("Apply reject effect...");
-				/* FIXME: application should handle reject error.
-				 * set up link here to avoid system error */
-				setup_link(u, start, end);
+				agl_router_reject_effect (u, NULL, trigger->node, 1);
 				return;
 			}
 		} else {
@@ -1237,7 +1255,6 @@ void implement_route (struct userdata *u,
 					if (behavior_target == agl_behavior_type_switchoff) {
 						conn_del(target);
 						trigger->guest = NULL;
-						/* FIXME: application should tear down target link */
 					}
 				}
 			}

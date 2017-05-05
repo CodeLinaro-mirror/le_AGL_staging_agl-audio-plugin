@@ -383,10 +383,14 @@ static pa_hook_result_t agl_snd_card_utils_sink_state_changed_cb (void *hook_dat
 {
 	const char *ucm_verb, *dev_class, *role;
 	int err = 0;
+	pa_core *core;
+	pa_sink_input *sinp;
+	uint32_t index;
 
 	pa_log_info("Callback received for sink_state_changed");
 	pa_sink *data = (pa_sink *)call_data;
 	struct userdata *u = (struct userdata *)slot_data;
+	core = u->core;
 
 	if (data->state != PA_SINK_SUSPENDED)
 		goto sink_state_changed_end;
@@ -409,6 +413,14 @@ static pa_hook_result_t agl_snd_card_utils_sink_state_changed_cb (void *hook_dat
 	pa_assert(ucm_verb);
 
 	/* The alsa sink is suspended, clean the ucm verb from the list */
+	PA_IDXSET_FOREACH(sinp, core->sink_inputs, index) {
+		if(sinp && sinp->sink->index == data->index){
+			pa_log_info("Stream still connected on the sink, keep the ucm verb in the list.");
+			goto sink_state_changed_end;
+		}
+	}
+
+	pa_log_info("Sink is suspended and no stream connected, clean the ucm verb from the list.");
 	err = agl_snd_utils_inactivate_verb(u, ucm_verb);
 	if (err < 0)
 		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
@@ -425,10 +437,14 @@ static pa_hook_result_t agl_snd_card_utils_source_state_changed_cb (void *hook_d
 {
 	const char *ucm_verb, *dev_class, *role;
 	int err = 0;
+	pa_core *core;
+	pa_source_output *sout;
+	uint32_t index;
 
 	pa_log_info("Callback received for source_state_changed");
 	pa_source *data = (pa_source *)call_data;
 	struct userdata *u = (struct userdata *)slot_data;
+	core = u->core;
 
 	if (data->state != PA_SOURCE_SUSPENDED)
 		goto source_state_changed_end;
@@ -451,6 +467,14 @@ static pa_hook_result_t agl_snd_card_utils_source_state_changed_cb (void *hook_d
 	pa_assert(ucm_verb);
 
 	/* The alsa source is suspended, clean the ucm verb from the list */
+	PA_IDXSET_FOREACH(sout, core->source_outputs, index) {
+		if(sout && sout->source->index == data->index){
+			pa_log_info("Stream still connected on the source, keep the ucm verb in the list.");
+			goto source_state_changed_end;
+		}
+	}
+
+	pa_log_info("Source is suspended and no stream connected, clean the ucm verb from the list.");
 	err = agl_snd_utils_inactivate_verb(u, ucm_verb);
 	if (err < 0)
 		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
