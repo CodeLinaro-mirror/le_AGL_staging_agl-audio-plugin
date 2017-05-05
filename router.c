@@ -1173,8 +1173,9 @@ void implement_route (struct userdata *u,
 				assign_suppress(trigger, foreground, behavior);
 				if (trigger->suppress && trigger->guest)
 					trigger->suppress(u, NULL, trigger->guest->node, 1);
-				/* foreground updated, so update behavior of list nodes */
-				update_behavior_list(u, foreground, 0);
+				/* if priority of new foreground is higher, update behavior of list nodes */
+				if (trigger_prio > foreground_prio)
+					update_behavior_list(u, foreground, 0);
 				/* switch off connect if necessary */
 				posi = &foreground->link;
 				if (behavior == agl_behavior_type_switchoff) {
@@ -1203,8 +1204,9 @@ void implement_route (struct userdata *u,
 				assign_effect(foreground, behavior);
 				if (foreground->effect)
 					foreground->effect(u, NULL, foreground->node, 1);
-				/* foreground updated, so update behavior of list nodes */
-				update_behavior_list(u, foreground, 0);
+				/* if priority of new foreground is higher, update behavior of list nodes */
+				if (trigger_prio > foreground_prio)
+					update_behavior_list(u, foreground, 0);
 				conn_add(posi, trigger);
 				setup_link(u, start, end);
 			} else {
@@ -1294,9 +1296,13 @@ void remove_routes (struct userdata *u, agl_node *start, agl_node *end, uint32_t
 			conn->effect(u, NULL, conn->node, 0);
 			conn->effect = NULL;
 		}
-		/* update behavior list */
-		if (conn)
-			update_behavior_list(u, conn, 0);
+		/* if priority of new foreground is lower, update behavior of list nodes */
+		if (conn) {
+			int target_prio = agl_router_get_node_priority(u, target->node);
+			int conn_prio = agl_router_get_node_priority(u, conn->node);
+			if (target_prio > conn_prio)
+				update_behavior_list(u, conn, 1);
+		}
 	}
 	/* remove target and tear down link */
 	conn_del(target);
