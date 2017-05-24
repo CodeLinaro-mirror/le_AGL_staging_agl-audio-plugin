@@ -693,6 +693,8 @@ int agl_snd_card_utils_init (struct userdata *u)
 	err |= agl_snd_utils_activate_verb(u, verb);
 	verb = "Record";
 	err |= agl_snd_utils_activate_verb(u, verb);
+	verb = "Icc_call";
+	err |= agl_snd_utils_activate_verb(u, verb);
 	if (err)
 		pa_log_error("%s Init verb fail with err = %d", __FUNCTION__, err);
 
@@ -791,6 +793,8 @@ agl_ucm_type agl_ucm_type_from_str (const char *str)
 		type = agl_ucm_hfp_wb;
 	else if (pa_streq (str, "SDARS Tuner Local AMP"))
 		type = agl_ucm_sdars_tuner_local_amp;
+	else if (pa_streq (str, "Icc_call"))
+		type = agl_ucm_icc_call;
 	else
 		type = agl_ucm_type_unknown;
 
