@@ -137,10 +137,10 @@ int agl_router_duck_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node
 	pa_assert (node);
 
 	if (new) {
-		pa_log_debug("[%d:%d] Apply duck effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Apply ConDuck effect...", node->index, node->paidx);
 		agl_utils_volume_duck (u, node, true);
 	} else {
-		pa_log_debug("[%d:%d] Resume duck effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Resume ConDuck effect...", node->index, node->paidx);
 		agl_utils_volume_duck (u, node, false);
 	}
 
@@ -153,10 +153,10 @@ int agl_router_mute_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node
 	pa_assert (node);
 
 	if (new) {
-		pa_log_debug("[%d:%d] Apply mute effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Apply ConMute effect...", node->index, node->paidx);
 		agl_utils_volume_mute(u, node, true);
 	} else {
-		pa_log_debug("[%d:%d] Resume mute effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Resume ConMute effect...", node->index, node->paidx);
 		agl_utils_volume_mute(u, node, false);
 	}
 
@@ -169,10 +169,10 @@ int agl_router_cork_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node
 	pa_assert (node);
 
 	if (new) {
-		pa_log_debug("[%d:%d] Apply cork effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Apply SwitchCork effect...", node->index, node->paidx);
 		agl_utils_cork(u, node, true);
 	} else {
-		pa_log_debug("[%d:%d] Resume cork effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Resume SwitchCork effect...", node->index, node->paidx);
 		agl_utils_cork(u, node, false);
 	}
 
@@ -196,10 +196,10 @@ int agl_router_switch_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *no
 	rtgnode = nodertg->node;
 
 	if (new) {
-		pa_log_debug("[%d:%d] Apply switch effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Apply SwitchNull effect...", node->index, node->paidx);
 		agl_utils_switch2null(u, node, rtgnode->paname, true);
 	} else {
-		pa_log_debug("[%d:%d] Resume switch effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Resume SwitchNull effect...", node->index, node->paidx);
 		agl_utils_switch2null(u, node, rtgnode->paname, false);
 	}
 
@@ -212,9 +212,9 @@ int agl_router_mix_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node,
 	pa_assert (node);
 
 	if (new) {
-		pa_log_debug("[%d:%d] Apply mix effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Apply ConMix effect...", node->index, node->paidx);
 	} else {
-		pa_log_debug("[%d:%d] Resume mix effect...", node->index, node->paidx);
+		pa_log_debug("[%d:%d] Resume ConMix effect...", node->index, node->paidx);
 	}
 
 	return 1;
@@ -233,7 +233,7 @@ int agl_router_switchoff_effect (struct userdata *u, agl_rtgroup *rtg, agl_node 
 	pa_assert_se (core = u->core);
 
 	if(new) {
-		pa_log_debug("Apply switchoff effect...");
+		pa_log_debug("[%d:%d] Apply SwitchOff effect...", node->index, node->paidx);
 		if (node->direction == agl_input) {
 			if (!(sinp = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
 				pa_log_debug("can't find sink input for '%s'", node->amname);
@@ -269,7 +269,7 @@ int agl_router_reject_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *no
 	pa_assert_se (core = u->core);
 
 	if(new) {
-		pa_log_debug("Apply reject effect...");
+		pa_log_debug("[%d:%d] Apply Reject effect...", node->index, node->paidx);
 		if (node->direction == agl_input) {
 			if (!(sinp = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
 				pa_log_debug("can't find sink input for '%s'", node->amname);
