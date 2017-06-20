@@ -74,8 +74,8 @@ typedef struct {
 typedef struct {
 	pa_hook_slot    *sink_input_put;
 	pa_hook_slot    *source_output_put;
-	pa_hook_slot    *sink_input_unlink;
-	pa_hook_slot    *source_output_unlink;
+	pa_hook_slot	*sink_input_unlink_post;
+	pa_hook_slot    *source_output_unlink_post;
 	pa_hook_slot    *sink_input_move_finish;
 	pa_hook_slot    *source_output_move_finish;
 	pa_hook_slot    *sink_state_changed;
