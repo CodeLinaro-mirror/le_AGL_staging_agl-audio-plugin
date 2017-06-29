@@ -96,5 +96,6 @@ char *agl_snd_card_utils_get_ucm_verb_from_sink_name(const char *sink_name);
 char *agl_snd_card_utils_get_ucm_verb_from_source_name(const char *source_name);
 char *agl_snd_card_utils_get_media_role_from_sink_name(const char *sink_name);
 char *agl_snd_card_utils_get_media_role_from_source_name(const char *source_name);
-
+int agl_snd_card_utils_put_ucm_verb_by_sink_name(const char *sink_name, const char *real_verb);
+int agl_snd_card_utils_put_ucm_verb_by_source_name(const char *source_name, const char *real_verb);
 #endif

@@ -259,6 +259,7 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_put_cb (void *hook_data,
 	if (err < 0)
 		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
 
+
 sink_input_put_end:
 	return PA_HOOK_OK;
 }
@@ -354,32 +355,32 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_move_finish_cb (void *hook
 				void *call_data,
 				void *slot_data)
 {
-	const char *ucm_verb, *role;
+	char *ucm_verb;
+	const char *role;
 	int err = 0;
 
-	pa_log_info("Callback received for sink_input_move_finish");
 	pa_sink_input *data = (pa_sink_input *)call_data;
 	pa_sink *sink = data->sink;
 	struct userdata *u = (struct userdata *)slot_data;
 
-	/* FIXME: Find media role from sink name, and
-	 * add media role to sink proplist for codec control use */
-	role = agl_snd_card_utils_get_media_role_from_sink_name(sink->name);
-	if (!role) {
-		pa_log_error("%s Failed to get media role from sink %s", __FUNCTION__, sink->name);
-		goto sink_input_move_finish_end;
+	/* Using media role property to find UCM verb in usecasemap list */
+	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
+	if (role == NULL) {
+		ucm_verb = DEFAULT_SINK_USECASE;
+	} else {
+		err = agl_snd_utils_find_ucm_verb(role, &ucm_verb);
+		if (err < 0) {
+			pa_log_info("Invalid media role.");
+			goto sink_input_move_end;
+		}
 	}
-	pa_proplist_sets(sink->proplist, PA_PROP_MEDIA_ROLE, role);
-
-	ucm_verb = agl_snd_card_utils_get_ucm_verb_from_sink_name(sink->name);
 	pa_assert(ucm_verb);
 
-	/* The stream is now moved to a new alsa sink, activate the ucm verb */
-	err = agl_snd_utils_activate_verb(u, ucm_verb);
+	/*update real active ucm_verb behind sinks*/
+	err = agl_snd_card_utils_put_ucm_verb_by_sink_name(sink->name, ucm_verb);
 	if (err < 0)
-		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
-
-sink_input_move_finish_end:
+		pa_log_error("%s error: ucm_verb=%s sink %s", __FUNCTION__, ucm_verb, sink->name);
+sink_input_move_end:
 	return PA_HOOK_OK;
 }
 
@@ -387,32 +388,32 @@ static pa_hook_result_t agl_snd_card_utils_source_output_move_finish_cb (void *h
 				void *call_data,
 				void *slot_data)
 {
-	const char *ucm_verb, *role;
+	char *ucm_verb;
+	const char *role;
 	int err = 0;
 
-	pa_log_info("Callback received for source_output_move_finish");
 	pa_source_output *data = (pa_source_output *)call_data;
 	pa_source *source = data->source;
 	struct userdata *u = (struct userdata *)slot_data;
 
-	/* FIXME: Find media role from source name, and
-	 * add media role to source proplist for codec control use */
-	role = agl_snd_card_utils_get_media_role_from_source_name(source->name);
-	if (!role) {
-		pa_log_error("%s Failed to get media role from source %s", __FUNCTION__, source->name);
-		goto source_output_move_finish_end;
+	/* Using media role property to find UCM verb in usecasemap list */
+	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
+	if (role == NULL) {
+		ucm_verb = DEFAULT_SOURCE_USECASE;
+	} else {
+		err = agl_snd_utils_find_ucm_verb(role, &ucm_verb);
+		if (err < 0) {
+			pa_log_info("Invalid media role.");
+			goto source_output_move_end;
+		}
 	}
-	pa_proplist_sets(source->proplist, PA_PROP_MEDIA_ROLE, role);
-
-	ucm_verb = agl_snd_card_utils_get_ucm_verb_from_source_name(source->name);
 	pa_assert(ucm_verb);
 
-	/* The stream is now moved to a new alsa source, activate the ucm verb */
-	err = agl_snd_utils_activate_verb(u, ucm_verb);
+	/*update real active ucm_verb behind sources*/
+	err = agl_snd_card_utils_put_ucm_verb_by_source_name(source->name, ucm_verb);
 	if (err < 0)
-		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
-
-source_output_move_finish_end:
+		pa_log_error("%s error: ucm_verb=%s source %s", __FUNCTION__, ucm_verb, source->name);
+source_output_move_end:
 	return PA_HOOK_OK;
 }
 
@@ -1131,4 +1132,39 @@ char *agl_snd_card_utils_get_media_role_from_source_name(const char *source_name
 	}
 
 	return ret_role;
+}
+
+int agl_snd_card_utils_put_ucm_verb_by_sink_name(const char *sink_name, const char *real_verb){
+	int  err = -1;
+	agl_audio_sink_prop_node *sink_prop_node = sink_prop_list_head;
+
+	pa_log_info("%s sink name %s verb %s", __FUNCTION__, sink_name, real_verb);
+
+	while (sink_prop_node != NULL){
+		if (!strncmp(sink_name, sink_prop_node->sink_prop.name, strlen(sink_name))){
+			strncpy(sink_prop_node->sink_prop.ucm_verb, real_verb, strlen(real_verb));
+			err = 0;
+			break;
+		}
+		sink_prop_node = sink_prop_node->next;
+	}
+
+	return err;
+}
+
+int agl_snd_card_utils_put_ucm_verb_by_source_name(const char *source_name, const char *real_verb){
+	int err = -1;
+	agl_audio_source_prop_node *source_prop_node = source_prop_list_head;
+
+	pa_log_info("%s source name %s verb %s", __FUNCTION__, source_name, real_verb);
+
+	while (source_prop_node != NULL){
+		if (!strncmp(source_name, source_prop_node->source_prop.name, strlen(source_name))){
+			strncpy(source_prop_node->source_prop.ucm_verb, real_verb, strlen(real_verb));
+			err = 0;
+			break;
+		}
+		source_prop_node = source_prop_node->next;
+	}
+	return err;
 }
