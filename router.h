@@ -76,6 +76,7 @@ struct agl_router {
 
 struct agl_connection {
 	agl_dlist link;    /**< list of connections */
+	agl_dlist strlist; /**< listhead of same client stream connections */
 	bool blocked;      /**< true if this conflicts with another route */
 	uint16_t amid;     /**< audio manager connection id */
 	uint32_t from;     /**< source node index */
