@@ -81,6 +81,8 @@ agl_node_type agl_classify_guess_stream_node_type (struct userdata *u,  pa_propl
 		type = agl_hfp_uplink;
 	else if (pa_streq (role, "sdars_tuner_local_amp"))
 		type = agl_sdars_tuner_local_amp;
+	else if (pa_streq (role, "icc_call"))
+		type = agl_icc_call;
 	else if (direction == agl_input)
 		type = agl_player;
 	else if (direction == agl_output)

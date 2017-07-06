@@ -188,6 +188,8 @@ agl_node_type agl_node_type_from_str (const char *str)
 		type = agl_hfp_uplink;
 	else if (pa_streq (str, "agl_sdars_tuner_local_amp"))
 		type = agl_sdars_tuner_local_amp;
+	else if (pa_streq (str, "agl_icc_call"))
+		type = agl_icc_call;
 	else
 		type = agl_node_type_unknown;
 
@@ -214,6 +216,7 @@ const char *agl_node_type_str (agl_node_type type)
 		case agl_hfp_downlink:		return "HfpDownlink";
 		case agl_hfp_uplink:		return "HfpUplink";
 		case agl_sdars_tuner_local_amp: return "SDARS_tuner_local_amp";
+		case agl_icc_call:          return "IccCall";
 		default:                    return "default";
 	}
 }
@@ -251,6 +254,8 @@ const char *agl_node_usecase_str (agl_node *node)
 			return "Hfp";
 		case agl_sdars_tuner_local_amp:
 			return "SDARS Tuner Local AMP";
+		case agl_icc_call:
+			return "Icc_call";
 		default:
 			return NULL;
 	}

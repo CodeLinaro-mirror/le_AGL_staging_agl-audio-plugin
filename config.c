@@ -346,6 +346,20 @@ static rtgroup_def rtgroups[] = {
 	  NULL
 	},
 
+	{ agl_input,
+	  "IccCall",
+	  "alsa_output.MultiMedia9",
+	  NULL,
+	  NULL
+	},
+
+	{ agl_output,
+	  "IccCall",
+	  "alsa_input.MultiMedia9",
+	  NULL,
+	  NULL
+	},
+
 	{ 0, NULL, NULL, NULL, NULL }
 };
 
@@ -363,6 +377,8 @@ static classmap_def classmap[] = {
 	{ agl_hfp_uplink, 0, agl_output, "HfpUplink" },
 	{ agl_sdars_tuner_local_amp, 0, agl_input, "SDARS_tuner_local_amp" },
 	{ agl_sdars_tuner_local_amp, 0, agl_output, "SDARS_tuner_local_amp" },
+	{ agl_icc_call, 0, agl_input, "IccCall" },
+	{ agl_icc_call, 0, agl_output, "IccCall" },
 	{ agl_node_type_unknown, 0, agl_direction_unknown, NULL }
 };
 
@@ -375,6 +391,7 @@ static typemap_def typemap[] = {
 	{ "hfp_downlink", agl_hfp_downlink },
 	{ "hfp_uplink", agl_hfp_uplink },
 	{ "sdars_tuner_local_amp", agl_sdars_tuner_local_amp },
+	{ "icc_call", agl_icc_call },
 	{ NULL, agl_node_type_unknown }
 };
 
@@ -387,6 +404,7 @@ static prior_def priormap[] = {
 	{ agl_hfp_downlink, 4 },
 	{ agl_hfp_uplink, 4 },
 	{ agl_sdars_tuner_local_amp, 1 },
+	{ agl_icc_call, 2 },
 	{ agl_node_type_unknown, 0 }
 };
 
@@ -399,6 +417,7 @@ static usecase_def usecasemap[] = {
 	{"hfp_downlink", "Hfp"},
 	{"hfp_uplink", "Hfp"},
 	{"sdars_tuner_local_amp", "SDARS Tuner Local AMP"},
+	{"icc_call", "Icc_call"},
 	{NULL, NULL}
 };
 
@@ -410,36 +429,49 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp_wb",                "Record", "Reject"},
 	{"Hfp",                   "Record", "Reject"},
 	{"SDARS Tuner Local AMP", "Record", "SwitchNull"},
+	{"Icc_call",              "Record", "SwitchOff"},
 	{"Record",                "HiFi", "Reject"},
 	{"HiFi",                  "HiFi", "SwitchCork"},
 	{"Navigation",            "HiFi", "ConDuck"},
 	{"Hfp_wb",                "HiFi", "ConDuck"},
 	{"Hfp",                   "HiFi", "ConDuck"},
 	{"SDARS Tuner Local AMP", "HiFi", "SwitchNull"},
+	{"Icc_call",              "HiFi", "ConMix"},
 	{"Record",                "Navigation", "ConMix"},
 	{"HiFi",                  "Navigation", "ConDuck"},
 	{"Navigation",            "Navigation", "SwitchNull"},
 	{"Hfp_wb",                "Navigation", "ConMix"},
 	{"Hfp",                   "Navigation", "ConMix"},
 	{"SDARS Tuner Local AMP", "Navigation", "ConDuck"},
+	{"Icc_call",              "Navigation", "ConMix"},
 	{"Record",                "Hfp_wb", "SwitchNull"},
 	{"HiFi",                  "Hfp_wb", "SwitchCork"},
 	{"Navigation",            "Hfp_wb", "ConMix"},
 	{"Hfp_wb",                "Hfp_wb", "SwitchNull"},
 	{"Hfp",                   "Hfp_wb", "SwitchNull"},
 	{"SDARS Tuner Local AMP", "Hfp_wb", "SwitchNull"},
+	{"Icc_call",              "Hfp_wb", "SwitchOff"},
 	{"Record",                "Hfp", "SwitchNull"},
 	{"HiFi",                  "Hfp", "SwitchCork"},
 	{"Navigation",            "Hfp", "ConMix"},
 	{"Hfp_wb",                "Hfp", "SwitchNull"},
 	{"Hfp",                   "Hfp", "SwitchNull"},
 	{"SDARS Tuner Local AMP", "Hfp", "SwitchNull"},
+	{"Icc_call",              "Hfp", "SwitchOff"},
 	{"Record",                "SDARS Tuner Local AMP", "Reject"},
 	{"HiFi",                  "SDARS Tuner Local AMP", "SwitchCork"},
 	{"Navigation",            "SDARS Tuner Local AMP", "ConMix"},
 	{"Hfp_wb",                "SDARS Tuner Local AMP", "ConMix"},
 	{"Hfp",                   "SDARS Tuner Local AMP", "ConMix"},
 	{"SDARS Tuner Local AMP", "SDARS Tuner Local AMP", "SwitchNull"},
+	{"Icc_call",              "SDARS Tuner Local AMP", "SwitchNull"},
+	{"Record",                "Icc_call", "SwitchOff"},
+	{"HiFi",                  "Icc_call", "ConMix"},
+	{"Navigation",            "Icc_call", "ConMix"},
+	{"Hfp_wb",                "Icc_call", "Reject"},
+	{"Hfp",                   "Icc_call", "Reject"},
+	{"SDARS Tuner Local AMP", "Icc_call", "SwitchNull"},
+	{"Icc_call",              "Icc_call", "SwitchOff"},
 	{NULL, NULL, NULL}
 };
 
@@ -450,6 +482,7 @@ static agl_audio_sink_prop audio_sinks[] = {
 	{"alsa_output.HfpDownlink", "hw:0,52", "Hfp_wb", 1, 16000, 240, 2, "s16le", 0},
 	{"alsa_output.HfpUplink", "hw:0,24", "Hfp_wb", 1, 16000, 240, 2, "s16le", 0},
 	{"alsa_output.sdars_tuner_hostless", "hw:0,50", "SDARS Tuner Local AMP", 2, 48000, 240, 2, "s16le", 0},
+	{"alsa_output.MultiMedia9", "hw:0,32", "Icc_call", 1, 16000, 240, 2, "s16le" ,0},
 	{NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0}
 };
 
@@ -458,6 +491,7 @@ static agl_audio_source_prop audio_sources[] = {
 	{"alsa_input.HfpDownlink", "hw:0,23", "Hfp_wb", 1, 16000, 240, 2, "s16le", 0},
 	{"alsa_input.HfpUplink", "hw:0,24", "Hfp_wb", 1, 16000, 240, 2, "s16le", 0},
 	{"alsa_input.sdars_tuner_hostless", "hw:0,59", "SDARS Tuner Local AMP", 2, 48000, 240, 2, "s16le", 0},
+	{"alsa_input.MultiMedia9", "hw:0,32", "Icc_call", 1, 16000, 240, 2, "s16le" , 0},
 	{NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0}
 };
 
