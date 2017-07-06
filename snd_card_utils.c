@@ -331,7 +331,7 @@ static pa_hook_result_t agl_snd_card_utils_source_output_unlink_post_cb (void *h
 	const char *role;
 	int err;
 
-	pa_log_info("Callback received for sink_input_unlink_post");
+	pa_log_info("Callback received for source_output_unlink_post");
 	pa_source_output *data = (pa_source_output *)call_data;
 	struct userdata *u = (struct userdata *)slot_data;
 

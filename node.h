@@ -64,6 +64,7 @@ struct agl_node_rset {
 };
 
 struct agl_node {
+	agl_dlist      strlink; /**< listhead of same client stream connections (head is in agl_connection)*/
 	uint32_t       index;     /**< index into nodeset->idxset */
 	char          *key;       /**< hash key for discover lookups */
 	agl_direction  direction; /**< agl_input | agl_output */
