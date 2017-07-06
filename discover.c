@@ -181,7 +181,7 @@ void agl_discover_add_sink (struct userdata *u, pa_sink *sink, bool route)
 #if 0
 		/* loopback part : it is a device node, use "module-loopback" to make its */
 		if (node->implement == agl_device) {
-			null_source = agl_utils_get_null_source (u);
+			null_source = agl_utils_get_null_monitor_source (u, node->nullsink);
 			if (!null_source) {
 				pa_log ("Can't load loopback module: no initial null source");
 				return;

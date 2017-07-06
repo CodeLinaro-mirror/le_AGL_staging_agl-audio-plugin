@@ -241,6 +241,7 @@ int agl_router_switchoff_effect (struct userdata *u, agl_rtgroup *rtg, agl_node 
 			else {
 				pa_log_debug("Send right-lost event message...");
 				pa_sink_input_send_event(sinp, PA_STREAM_EVENT_RIGHT_LOST, NULL);
+				agl_utils_destroy_null_sink(u, node->nullsink);
 			}
 		} else {
 			if (!(sout = pa_idxset_get_by_index(core->source_outputs, node->paidx))) {
@@ -249,6 +250,7 @@ int agl_router_switchoff_effect (struct userdata *u, agl_rtgroup *rtg, agl_node 
 			else {
 				pa_log_debug("Send right-lost event message...");
 				pa_source_output_send_event(sout, PA_STREAM_EVENT_RIGHT_LOST, NULL);
+				agl_utils_destroy_null_source(u, node->nullsource);
 			}
 		}
 	}
@@ -275,6 +277,7 @@ int agl_router_reject_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *no
 			}
 			else {
 				client = sinp->client;
+				agl_utils_destroy_null_sink(u, node->nullsink);
 			}
 		} else {
 			if (!(sout = pa_idxset_get_by_index(core->source_outputs, node->paidx))) {
@@ -283,6 +286,7 @@ int agl_router_reject_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *no
 			}
 			else {
 				client = sout->client;
+				agl_utils_destroy_null_source(u, node->nullsource);
 			}
 		}
 
@@ -841,7 +845,7 @@ static agl_connection *conn_find_idx(struct userdata *u, uint32_t idx)
 {
 	agl_router *router;
 	agl_dlist *head;
-	agl_connection *pos;
+	agl_connection *pos, *conn;
 
 	pa_assert_se (router = u->router);
 	pa_assert_se (head = &router->connlist);
@@ -852,6 +856,13 @@ static agl_connection *conn_find_idx(struct userdata *u, uint32_t idx)
 	AGL_DLIST_FOR_EACH_BACKWARDS(agl_connection, link, pos, head) {
 		if (idx == pos->node->index)
 			return pos;
+
+		conn = pos->guest;
+		while (conn) {
+			if (idx == conn->node->index)
+				return conn;
+			conn = conn->guest;
+		}
 	}
 	return NULL;
 }
@@ -1001,34 +1012,6 @@ static void link_behavior(agl_rtgroup_effect_t *func, agl_behavior_type behavior
 	}
 }
 
-static void assign_effect(agl_connection *conn, agl_behavior_type behavior)
-{
-	if (behavior > agl_behavior_type_conmix)
-		behavior = agl_behavior_type_conmix;
-	else if (behavior < agl_behavior_type_conmute)
-		behavior = agl_behavior_type_conmute;
-	conn->behavior = behavior;
-
-	link_behavior(&conn->effect, behavior);
-	conn->effect_name = get_behavior_name(behavior);
-}
-
-static void assign_suppress(agl_connection *conn, agl_connection *target,
-		agl_behavior_type behavior)
-{
-	if (behavior > agl_behavior_type_switchnull)
-		behavior = agl_behavior_type_switchnull;
-	else if (behavior < agl_behavior_type_switchoff)
-		behavior = agl_behavior_type_switchoff;
-
-	link_behavior(&conn->suppress, behavior);
-	conn->suppress_name = get_behavior_name(behavior);
-	conn->guest = target;
-	conn->guest_idx = target->node->index;
-	conn->guest->host = conn;
-	conn->guest->host_idx = conn->node->index;
-}
-
 static void sync_strlist_behavior(struct userdata *u, agl_rtgroup_effect_t behavior, agl_connection *conn, bool up)
 {
 	agl_node *strlink_node;
@@ -1045,39 +1028,49 @@ static void sync_strlist_behavior(struct userdata *u, agl_rtgroup_effect_t behav
 	}
 }
 
-static void update_effect (struct userdata *u, agl_connection *conn, int up)
+static void assign_effect(struct userdata *u, agl_connection *conn, agl_behavior_type behavior)
 {
-	if (!conn->effect)
-		return;
+	if (behavior > agl_behavior_type_conmix)
+		behavior = agl_behavior_type_conmix;
+	else if (behavior < agl_behavior_type_conmute)
+		behavior = agl_behavior_type_conmute;
+	conn->behavior = behavior;
 
-	sync_strlist_behavior (u, conn->effect, conn, 0);
-	if (up)
-		assign_effect(conn, ++conn->behavior);
-	else
-		assign_effect(conn, --conn->behavior);
+	link_behavior(&conn->effect, behavior);
+	conn->effect_name = get_behavior_name(behavior);
+
 	if (conn->effect)
-		sync_strlist_behavior (u, conn->effect, conn, 1);
+		sync_strlist_behavior(u, conn->effect, conn, 1);
 }
 
-static void update_suppress (struct userdata *u, agl_connection *conn, int up)
+static void assign_suppress(struct userdata *u, agl_connection *conn, agl_connection *target, agl_behavior_type behavior)
 {
-	if (!conn->suppress || !conn->guest)
-		return;
+	if (behavior > agl_behavior_type_switchnull)
+		behavior = agl_behavior_type_switchnull;
+	else if (behavior < agl_behavior_type_switchoff)
+		behavior = agl_behavior_type_switchoff;
 
-	sync_strlist_behavior (u, conn->suppress, conn->guest, 0);
-	if (up)
-		assign_suppress(conn, conn->guest, ++conn->behavior);
-	else
-		assign_suppress(conn, conn->guest, --conn->behavior);
-	if (conn->suppress && conn->guest)
-		sync_strlist_behavior (u, conn->suppress, conn->guest, 1);
+	link_behavior(&target->suppress, behavior);
+	target->suppress_name = get_behavior_name(behavior);
+
+	if (target->suppress)
+		sync_strlist_behavior(u, target->suppress, target, 1);
+
+	if (behavior != agl_behavior_type_switchoff) {
+		conn->guest = target;
+		target->host = conn;
+		AGL_DLIST_UNLINK(agl_connection, link, target);
+	} else {
+		conn_del(target);
+	}
 }
 
-static void update_behavior_list (struct userdata *u, agl_dlist *end, int up)
+static void update_behavior_list (struct userdata *u, agl_dlist *end, int fg)
 {
 	agl_router *router;
 	agl_dlist *head;
 	agl_connection *pos, *n;
+	agl_behavior_type behavior;
 
 	pa_assert_se (router = u->router);
 	pa_assert_se (head = &router->connlist);
@@ -1086,18 +1079,29 @@ static void update_behavior_list (struct userdata *u, agl_dlist *end, int up)
 		return;
 
 	AGL_DLIST_FOR_EACH_SAFE(agl_connection, link, pos, n, head) {
-		update_suppress(u, pos, up);
 		if (&pos->link == end)
 			break;
-		update_effect(u, pos, up);
+		behavior = get_behavior(u, pos, end);
+		if (behavior_is_switch(behavior)) {
+			assign_suppress (u, end, pos, behavior);
+		}
+		else if (behavior_is_concurrent(behavior) && fg) {
+			if (pos->effect)
+				sync_strlist_behavior (u, pos->effect, pos, 0);
+			assign_effect (u, pos, behavior);
+		}
 	}
+
+	pa_log_debug("list behavior updated");
 }
 
 void print_route (struct userdata *u)
 {
 	agl_router *router;
-	agl_dlist *head;
-	agl_connection *pos, *n;
+	agl_dlist *head, *strlink;
+	agl_connection *pos, *n, *conn;
+	agl_node *strlink_node;
+	int i = 0, str_idx[MAX_STREAMLIST-1];
 
 	pa_assert_se (router = u->router);
 	pa_assert_se (head = &router->connlist);
@@ -1111,19 +1115,97 @@ void print_route (struct userdata *u)
 		/* Update the connection status and print */
 		if (!pos->effect)
 			pos->effect_name = NULL;
-		if (!pos->guest) {
+		if (!pos->suppress)
 			pos->suppress_name = NULL;
-			pos->guest_idx = 0;
-		} else {
-			pos->guest_idx = pos->guest->node->index;
-		}
-		if (!pos->host)
-			pos->host_idx = 0;
+
+		/* find the sream list node and print */
+		i = 0;
+		strlink = &pos->strlist;
+		while(strlink->prev != &pos->strlist) {
+		strlink = strlink->prev;
+		strlink_node = AGL_LIST_RELOCATE(agl_node, strlink, strlink);
+		if (i < MAX_STREAMLIST)
+			str_idx[i] = strlink_node->index;
 		else
-			pos->host_idx = pos->host->node->index;
-		pa_log_debug("%s node:(%d,%s,%s,%s,%d,%d)", __func__,
-			pos->idx, pos->usecase, pos->effect_name,
-			pos->suppress_name, pos->guest_idx, pos->host_idx);
+			pa_log_debug("Only support print stream list max number for %d", MAX_STREAMLIST);
+		i++;
+		}
+
+		switch (i){
+		case 0:
+			pa_log_debug("%s connection node:(%d:%s,%s,%s)", __func__,
+				pos->idx, pos->usecase,
+				pos->effect_name, pos->suppress_name);
+			break;
+		case 1:
+			pa_log_debug("%s connection node:(%d,%d:%s,%s,%s)", __func__,
+				pos->idx, str_idx[0], pos->usecase,
+				pos->effect_name, pos->suppress_name);
+			break;
+		case 2:
+			pa_log_debug("%s connection node:(%d,%d,%d:%s,%s,%s)", __func__,
+				pos->idx, str_idx[0],  str_idx[1], pos->usecase,
+				pos->effect_name, pos->suppress_name);
+			break;
+		case 3:
+		default:
+			pa_log_debug("%s connection node:(%d,%d,%d,%d:%s,%s,%s)", __func__,
+				pos->idx, str_idx[0],  str_idx[1],   str_idx[2], pos->usecase,
+				pos->effect_name, pos->suppress_name);
+			break;
+		}
+
+		/* find the suppressed connection and print */
+		conn = pos->guest;
+		while (conn) {
+			if (!conn->effect)
+				conn->effect_name = NULL;
+			if (!conn->suppress)
+				conn->suppress_name = NULL;
+
+			/* find the suppressed sream list node and print */
+			i = 0;
+			strlink = &conn->strlist;
+			while(strlink->prev != &conn->strlist) {
+				strlink = strlink->prev;
+				strlink_node = AGL_LIST_RELOCATE(agl_node, strlink, strlink);
+				if (i < MAX_STREAMLIST)
+					str_idx[i] = strlink_node->index;
+				else
+					pa_log_debug("Only support print stream list max number for %d", MAX_STREAMLIST);
+				i++;
+			}
+
+			switch (i){
+			case 0:
+				pa_log_debug("%s >>>>>>>> suppressed node: (%d:%s -> %d:%s,%s,%s)", __func__,
+					conn->host->idx, conn->host->usecase,
+					conn->idx, conn->usecase,
+					conn->effect_name, conn->suppress_name);
+				break;
+			case 1:
+				pa_log_debug("%s >>>>>>>> suppressed node: (%d:%s -> %d,%d:%s,%s,%s)", __func__,
+					conn->host->idx, conn->host->usecase,
+					conn->idx, str_idx[0], conn->usecase,
+					conn->effect_name, conn->suppress_name);
+				break;
+			case 2:
+				pa_log_debug("%s >>>>>>>> suppressed node: (%d:%s -> %d,%d,%d:%s,%s,%s)", __func__,
+					conn->host->idx, conn->host->usecase,
+					conn->idx, str_idx[0],  str_idx[1], conn->usecase,
+					conn->effect_name, conn->suppress_name);
+				break;
+			case 3:
+			default:
+				pa_log_debug("%s >>>>>>>> suppressed node: (%d:%s -> %d,%d,%d,%d:%s,%s,%s)", __func__,
+					conn->host->idx, conn->host->usecase,
+					conn->idx, str_idx[0],  str_idx[1],   str_idx[2], conn->usecase,
+					conn->effect_name, conn->suppress_name);
+				break;
+			}
+			conn = conn->guest;
+		}
+
 	}
 exit:
 	pa_log_debug("%s end.", __func__);
@@ -1172,8 +1254,8 @@ void implement_route (struct userdata *u,
 
 			if (pos->effect)
 				pos->effect(u, NULL, start, 1);
-			if (pos->host)
-				pos->host->suppress(u, NULL, start, 1);
+			if (pos->suppress)
+				pos->suppress(u, NULL, start, 1);
 
 			setup_link(u, start, end);
 			return;
@@ -1215,52 +1297,37 @@ void implement_route (struct userdata *u,
 			if (trigger_prio >= foreground_prio) {
 				/* foreground priority is equal or lower, apply suppress */
 				pa_log_debug("%s branch [3]", __func__);
-				assign_suppress(trigger, foreground, behavior);
-				if (trigger->suppress && trigger->guest)
-					sync_strlist_behavior(u, trigger->suppress, trigger->guest, 1);
-
-				/* if priority of new foreground is higher, update behavior of list nodes */
-				if (trigger_prio > foreground_prio)
-					update_behavior_list(u, foreground, 0);
-				/* switch off connect if necessary */
+				/* add connect as new foreground and suppress foreground */
 				posi = &foreground->link;
-				if (behavior == agl_behavior_type_switchoff) {
-					posi = conn_del(foreground);
-					trigger->guest = NULL;
-				}
-				/* add connect as new foreground */
 				conn_add(posi, &trigger->link);
+				assign_suppress(u, trigger, foreground, behavior);
+
+				/* update whole conn list behavior since foreground changed */
+				update_behavior_list(u, trigger, 1);
 				setup_link(u, start, end);
 			} else {
 				/* trigger priority is lower, reject */
 				pa_log_debug("%s branch [2]", __func__);
 				agl_router_reject_effect (u, NULL, trigger->node, 1);
-				return;
 			}
 		} else {
 			/* concurrent: mute, duck, mix, apply effect */
 			if (trigger_prio >= foreground_prio) {
 				/* foreground priority is equal or lower, apply effect */
 				pa_log_debug("%s branch [6]", __func__);
+				/* add connect as new foreground */
 				posi = &foreground->link;
-				assign_effect(foreground, behavior);
-				if (foreground->effect)
-					sync_strlist_behavior(u, foreground->effect, foreground, 1);
-
-				/* if priority of new foreground is higher, update behavior of list nodes */
-				if (trigger_prio > foreground_prio)
-					update_behavior_list(u, foreground, 0);
 				conn_add(posi, &trigger->link);
+
+				/* update whole conn list behavior since foreground changed */
+				update_behavior_list(u, trigger, 1);
 				setup_link(u, start, end);
 			} else {
 				/* trigger priority is lower, apply effect */
 				posi = find_position_prio(u, trigger_prio);
-				assign_effect(trigger, behavior);
-				if (trigger->effect)
-					sync_strlist_behavior(u, trigger->effect, trigger, 1);
-
 				conn_add(posi, &trigger->link);
-				setup_link(u, start, end);
+				assign_effect(u, trigger, behavior);
+
 				/* find target that conflict with trigger, and switch/apply suppress */
 				target = conn_find_prev(u, trigger);
 				if (!target || trigger_prio != agl_router_get_node_priority(u, target)) {
@@ -1271,19 +1338,14 @@ void implement_route (struct userdata *u,
 					pa_log_debug("%s branch [5]", __func__);
 					behavior_target = get_behavior(u, target, trigger);
 					pa_log_debug("%s behavior_target %d", __func__, behavior_target);
-					if (!behavior_is_switch(behavior_target))
-						return;
-					/* target priority is equal or lower, apply suppress */
-					assign_suppress(trigger, target, behavior_target);
-					if (trigger->suppress && trigger->guest)
-						sync_strlist_behavior(u, trigger->suppress, trigger->guest, 1);
-
-					/* switch off target connect if necessary */
-					if (behavior_target == agl_behavior_type_switchoff) {
-						conn_del(target);
-						trigger->guest = NULL;
-					}
+					if (behavior_is_switch(behavior_target))
+						/* target priority is equal or lower, apply suppress */
+						assign_suppress(u, trigger, target, behavior_target);
 				}
+
+				/* update conn list behavior before trigger case position of added middle list node */
+				update_behavior_list(u, trigger, 0);
+				setup_link(u, start, end);
 			}
 		}
 	}
@@ -1298,13 +1360,22 @@ agl_node *find_default_route (struct userdata *u, agl_node *start, uint32_t stam
 void remove_routes (struct userdata *u, agl_node *start, agl_node *end, uint32_t stamp)
 {
 	agl_router *router;
-	agl_dlist *head, *strhead;
-	agl_connection *target, *conn, *pos, *n;
+	agl_dlist *head, *strhead, *posi;
+	agl_connection *target, *conn, *pos, *n, *foreground;
+	agl_behavior_type behavior;
 
 	pa_assert_se (router = u->router);
 	pa_assert_se (head = &router->connlist);
 
 	target = conn_find_idx(u, start->index);
+
+	/* For below cases, no need to update whole connection list behavior,
+	 * only need to sync related status before teardown node link:
+	 * 1) a stream list node;
+	 * 2) a connection list node but stream list is not empty;
+	 * 3) a suppressed node. */
+
+	/* can't find target node on connection list */
 	if (!target) {
 		/* If the node is on a streamlist, just remove target and teardown link */
 		AGL_DLIST_FOR_EACH_SAFE(agl_connection, link, pos, n, head) {
@@ -1314,62 +1385,113 @@ void remove_routes (struct userdata *u, agl_node *start, agl_node *end, uint32_t
 				teardown_link(u, start, end);
 				return;
 			}
+			conn = pos->guest;
+			while (conn) {
+				if (start->client->index == conn->node->client->index) {
+					pa_log_debug("find the node on a suppressed stream list, only teardown link!");
+					AGL_DLIST_UNLINK(agl_node, strlink, start);
+					teardown_link(u, start, end);
+					return;
+				}
+				conn = conn->guest;
 		}
+		}
+
 		pa_log_debug("%s not find target node on connection list or srteam list. Reject/Switch off applied?", __func__);
 		return;
 	}
 
+	/* if target's stream list is no empty, just teardown link and move next stream list node to connection */
 	pa_assert_se (strhead = &target->strlist);
 	if(strhead->next != &target->strlist) {
 		pa_log_debug("still have node on this connection stream list, only teardown link!");
 		strhead = strhead->next;
 		AGL_DLIST_UNLINK(agl_connection, strlist, target);
 		target->node = AGL_LIST_RELOCATE(agl_node, strlink, strhead);
+		target->idx = target->node->index;
+		target->usecase = agl_node_usecase_str(target->node);
 		teardown_link(u, start, end);
 		return;
 	}
 
-	/* If target is suppressing another connect, the connect is a guest */
-	if (target->suppress && target->guest) {
-		/* resume guest */
-		sync_strlist_behavior (u, target->suppress, target->guest, 0);
-		/* notify the guest is resumed */
-		target->guest->host = NULL;
-	}
-	/* if target is suppressed by another connect, the connect is a host */
+	/* if target has a host, it's suppressed connection node, just teardown link */
 	if (target->host) {
-		/* if target is suppressing a guest */
-		if (target->suppress && target->guest) {
-			/* apply the host suppress to the guest */
-			sync_strlist_behavior (u, target->host->suppress, target->guest, 1);
+		if (target->guest) {
 			/* notify the host that guest is updated */
 			target->host->guest = target->guest;
 			/* notify the guest that host is updated */
 			target->guest->host = target->host;
-		}
-		else {
+		} else {
 			/* notify the host that no suppress guest now */
 			target->host->guest = NULL;
 		}
+
+		pa_xfree(target);
+		teardown_link(u, start, end);
+		return;
 	}
+
+	/* For the node on the connection list, need to do:
+	 * 1) resume suppress of suppressed node, and add it into connection list;
+	 * 2) resume effect of previous node if target is foreground;
+	 * 3) update list behavior if target is foreground;
+	 * 4) only need re-assign behavior between new added suppressed node and foreground node if target is not forgground */
+
+	/* If target has a guest but no host, it's on the connection list */
+	if (!target->host && target->guest) {
+		/* resume guest */
+		if (target->guest->suppress)
+			sync_strlist_behavior (u, target->guest->suppress, target->guest, 0);
+		/* notify the guest is resumed */
+		target->guest->host = NULL;
+		target->guest->suppress = NULL;
+
+		/* add the guest to connection list */
+		posi = find_position_prio(u, agl_router_get_node_priority(u, target->guest->node));
+		conn_add (posi, &target->guest->link);
+    }
+
 	/* if target is foreground */
 	if (target->link.next == head) {
-		/* resume the effect of new foreground */
+		pa_log("%s branch [3]", __func__);
+		/* resume the effect of previous connection node */
 		conn = conn_find_prev(u, target);
 		if (conn && conn->effect) {
 			sync_strlist_behavior (u, conn->effect, conn, 0);
 			conn->effect = NULL;
 		}
-		/* if priority of new foreground is lower, update behavior of list nodes */
-		if (conn) {
-			int target_prio = agl_router_get_node_priority(u, target->node);
-			int conn_prio = agl_router_get_node_priority(u, conn->node);
-			if (target_prio > conn_prio)
-				update_behavior_list(u, conn, 1);
+		conn_del(target);
+
+		/* find new foreground after target is deleted */
+		foreground = conn_find_foreground(u);
+		/* update whole conn list behavior since foreground changed */
+		update_behavior_list(u, foreground, 1);
+	} else {
+		/* update new added conn and forground behavior */
+		if (target->guest) {
+			pa_log("%s branch [2]", __func__);
+			conn = target->guest;
+			conn_del(target);
+
+			/* find new foreground after target is deleted */
+			foreground = conn_find_foreground(u);
+			if (foreground->idx != conn->idx) {
+				behavior = get_behavior(u, foreground, conn);
+				if (behavior_is_switch(behavior)) {
+					assign_suppress(u, foreground, conn, behavior);
+				}
+				else {
+					assign_effect(u, conn, behavior);
+				}
+			} else
+				pa_log("bug! target guest shouldn't be foreground when the target itself is not foreground!");
+		} else {
+			/* only need to delete conn if target is not foreground and no suppress other node */
+			pa_log("%s branch [1]", __func__);
+			conn_del(target);
 		}
 	}
-	/* remove target and tear down link */
-	conn_del(target);
+
 	teardown_link(u, start, end);
 }
 

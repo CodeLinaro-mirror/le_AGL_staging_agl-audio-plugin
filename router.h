@@ -27,6 +27,7 @@
 #include "node.h"
 
 #define AGL_ZONE_MAX 8	/* max 8 zones, demo is using 5 */ /* DEFINED IN MURPHY */
+#define MAX_STREAMLIST 4	/* print route for max 4 stream list */
 
 typedef bool (*agl_rtgroup_accept_t)(struct userdata *, agl_rtgroup *, agl_node *);
 typedef int (*agl_rtgroup_effect_t)(struct userdata *, agl_rtgroup *, agl_node *, bool new);
@@ -86,11 +87,9 @@ struct agl_connection {
 	agl_behavior_type behavior;
 	agl_rtgroup_effect_t effect; /**< function pointer, custom action such as volume up, down */
 	agl_rtgroup_effect_t suppress; /**< function pointer, custom action such as switch null, cork */
-	agl_connection *guest; 	/**< guest is the connect that suppressed by current connect */
+	agl_connection *guest;  /**< guest is the connect that suppressed by current connect */
 	agl_connection *host;   /**< host is the connect that suppress current connect */
 	uint32_t idx;
-	uint32_t guest_idx;
-	uint32_t host_idx;
 	const char *usecase;
 	const char *effect_name;
 	const char *suppress_name;

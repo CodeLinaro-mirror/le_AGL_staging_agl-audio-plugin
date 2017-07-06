@@ -186,13 +186,24 @@ pa_sink *agl_utils_get_null_sink (struct userdata *u, struct agl_null_sink *ns)
 	return pa_idxset_get_by_index (core->sinks, ns->sink_index);
 }
 
-pa_source *agl_utils_get_null_source (struct userdata *u, struct agl_null_sink *ns)
+pa_source *agl_utils_get_null_monitor_source (struct userdata *u, struct agl_null_sink *ns)
 {
 	pa_sink *sink;
 
 	sink = agl_utils_get_null_sink (u, ns);
 
 	return sink ? sink->monitor_source : NULL;
+}
+
+pa_source *agl_utils_get_null_source (struct userdata *u, struct agl_null_source *ns)
+{
+	pa_core *core;
+	pa_source *source;
+
+	pa_assert (u);
+	pa_assert_se ((core = u->core));
+
+	return pa_idxset_get_by_index (core->sources, ns->source_index);
 }
 
 void agl_utils_volume_ramp (struct userdata *u, struct agl_null_sink *ns, bool up)
@@ -233,61 +244,100 @@ void agl_utils_volume_duck (struct userdata *u, struct agl_node *node, bool up)
 {
 	pa_core    *core;
 	pa_sink_input *sin;
+	pa_source_output *sout;
 
 	pa_assert(u);
 	pa_assert(node);
 	pa_assert((core = u->core));
 
-	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
-		pa_log_error("can't find sink input for '%s'", node->amname);
-		return;
+	if (node->direction == agl_input) {
+		if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+			pa_log_error("can't find sink input for '%s'", node->amname);
+			return;
+		}
+		/* force set to 0 to avoid invalid restore */
+		sin->save_volume = false;
+		sin->save_muted = false;
+		pa_cvolume cv = *pa_sink_input_get_volume (sin, &cv, false);
+		if (up)
+			pa_cvolume_dec (&cv, PA_VOLUME_NORM/2);
+		else
+			pa_cvolume_inc (&cv, PA_VOLUME_NORM/2);
+		pa_sink_input_set_volume (sin, &cv, false, false);
+	} else {
+		if (!(sout = pa_idxset_get_by_index(core->source_outputs, node->paidx))) {
+			pa_log_error("can't find source output for '%s'", node->amname);
+			return;
+		}
+		/* force set to 0 to avoid invalid restore */
+		sout->save_volume = false;
+		sout->save_muted = false;
+		pa_cvolume cv = *pa_source_output_get_volume (sout, &cv, false);
+		if (up)
+			pa_cvolume_dec (&cv, PA_VOLUME_NORM/2);
+		else
+			pa_cvolume_inc (&cv, PA_VOLUME_NORM/2);
+		pa_source_output_set_volume (sout, &cv, false, false);
 	}
-	/* force set to 0 to avoid invalid restore */
-	sin->save_volume = false;
-	sin->save_muted = false;
-	pa_cvolume cv = *pa_sink_input_get_volume (sin, &cv, false);
-	if (up)
-		pa_cvolume_dec (&cv, PA_VOLUME_NORM/2);
-	else
-		pa_cvolume_inc (&cv, PA_VOLUME_NORM/2);
-	pa_sink_input_set_volume (sin, &cv, false, false);
 }
 
 void agl_utils_volume_mute (struct userdata *u, struct agl_node *node, bool up)
 {
 	pa_core    *core;
 	pa_sink_input *sin;
+	pa_source_output *sout;
 
 	pa_assert(u);
 	pa_assert(node);
 	pa_assert((core = u->core));
 
-	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
-		pa_log_error("can't find sink input for '%s'", node->amname);
-		return;
+	if (node->direction == agl_input) {
+		if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+			pa_log_error("can't find sink input for '%s'", node->amname);
+			return;
+		}
+		pa_sink_input_set_mute(sin, up, false);
+	} else {
+		if (!(sout = pa_idxset_get_by_index(core->source_outputs, node->paidx))) {
+			pa_log_error("can't find source output for '%s'", node->amname);
+			return;
+		}
+		pa_source_output_set_mute(sout, up, false);
 	}
-	pa_sink_input_set_mute(sin, up, false);
 }
 
 void agl_utils_cork (struct userdata *u, struct agl_node *node, bool up)
 {
 	pa_core *core;
 	pa_sink_input *sin;
+	pa_source_output *sout;
 
 	pa_assert (u);
 	pa_assert(node);
 	pa_assert_se (core = u->core);
 
-	/* FIXME: application should handle cork event process */
-	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
-		pa_log_error("can't find sink input for '%s'", node->amname);
-		return;
-	}
-	if (up) {
-		pa_sink_input_send_event(sin, PA_STREAM_EVENT_REQUEST_CORK, NULL);
-	}
-	else {
-		pa_sink_input_send_event(sin, PA_STREAM_EVENT_REQUEST_UNCORK, NULL);
+	if (node->direction == agl_input) {
+		if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+			pa_log_error("can't find sink input for '%s'", node->amname);
+			return;
+		}
+		if (up) {
+			pa_sink_input_send_event(sin, PA_STREAM_EVENT_REQUEST_CORK, NULL);
+		}
+		else {
+			pa_sink_input_send_event(sin, PA_STREAM_EVENT_REQUEST_UNCORK, NULL);
+		}
+	} else {
+		if (!(sout = pa_idxset_get_by_index(core->source_outputs, node->paidx))) {
+			pa_log_error("can't find source output for '%s'", node->amname);
+			return;
+		}
+		if (up) {
+			pa_source_output_send_event(sout, PA_STREAM_EVENT_REQUEST_CORK, NULL);
+		}
+		else {
+			pa_source_output_send_event(sout, PA_STREAM_EVENT_REQUEST_UNCORK, NULL);
+		}
 	}
 }
 
@@ -297,28 +347,52 @@ void agl_utils_switch2null (struct userdata *u, struct agl_node *node, const cha
 	pa_sink *sink;
 	pa_source *source;
 	pa_sink_input *sin;
+	pa_source_output *sout;
 
 	pa_assert(u);
 	pa_assert(node);
 	pa_assert((core = u->core));
 
-	if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
-		pa_log_error("can't find sink input for '%s'", node->amname);
-		return;
-	}
-
-	if (up) {
-		sink = agl_utils_get_null_sink (u, node->nullsink);
-		if (pa_sink_input_move_to(sin, sink, false) < 0) {
-			pa_log_error("move input to %s failed!", sink->name);
+	if (node->direction == agl_input) {
+		if (!(sin = pa_idxset_get_by_index(core->sink_inputs, node->paidx))) {
+			pa_log_error("can't find sink input for '%s'", node->amname);
 			return;
 		}
-	}
-	else {
-		sink = agl_utils_get_alsa_sink (u, name);
-		if (pa_sink_input_move_to(sin, sink, false) < 0) {
-			pa_log_error("move input to %s failed!", sink->name);
+
+		if (up) {
+			sink = agl_utils_get_null_sink (u, node->nullsink);
+			if (pa_sink_input_move_to(sin, sink, false) < 0) {
+				pa_log_error("move input to %s failed!", sink->name);
+				return;
+			}
+		}
+		else {
+			sink = agl_utils_get_alsa_sink (u, name);
+			if (pa_sink_input_move_to(sin, sink, false) < 0) {
+				pa_log_error("move input to %s failed!", sink->name);
+				return;
+			}
+		}
+	} else {
+		if (!(sout = pa_idxset_get_by_index(core->source_outputs, node->paidx))) {
+			pa_log_error("can't find source output for '%s'", node->amname);
 			return;
+		}
+
+		if (up) {
+			source = agl_utils_get_null_source (u, node->nullsource);
+
+			if (pa_source_output_move_to(sout, source, false) < 0) {
+				pa_log_error("move output to %s failed!", source->name);
+				return;
+			}
+		}
+		else {
+			source = agl_utils_get_alsa_source (u, name);
+			if (pa_source_output_move_to(sout, source, false) < 0) {
+				pa_log_error("move output to %s failed!", source->name);
+				return;
+			}
 		}
 	}
 }
