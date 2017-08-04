@@ -101,6 +101,7 @@ typedef enum agl_node_type {
 	agl_hfp_downlink,
 	agl_hfp_uplink,
 	agl_sdars_tuner_local_amp,
+	agl_voice_ecns,
 	agl_icc_call,               /**< icc_call */
 	agl_application_class_end,
 } agl_node_type;
@@ -129,6 +130,7 @@ typedef enum  agl_ucm_type {
        agl_ucm_hfp,
        agl_ucm_hfp_wb,
        agl_ucm_sdars_tuner_local_amp,
+       agl_ucm_voice_ecns,
        agl_ucm_icc_call,
        agl_ucm_type_end,
 } agl_ucm_type;

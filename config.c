@@ -379,6 +379,7 @@ static classmap_def classmap[] = {
 	{ agl_sdars_tuner_local_amp, 0, agl_output, "SDARS_tuner_local_amp" },
 	{ agl_icc_call, 0, agl_input, "IccCall" },
 	{ agl_icc_call, 0, agl_output, "IccCall" },
+	{agl_voice_ecns, 0, agl_output, "Recorder" },
 	{ agl_node_type_unknown, 0, agl_direction_unknown, NULL }
 };
 
@@ -392,6 +393,7 @@ static typemap_def typemap[] = {
 	{ "hfp_uplink", agl_hfp_uplink },
 	{ "sdars_tuner_local_amp", agl_sdars_tuner_local_amp },
 	{ "icc_call", agl_icc_call },
+	{"voice_ecns", agl_voice_ecns  },
 	{ NULL, agl_node_type_unknown }
 };
 
@@ -405,6 +407,7 @@ static prior_def priormap[] = {
 	{ agl_hfp_uplink, 4 },
 	{ agl_sdars_tuner_local_amp, 1 },
 	{ agl_icc_call, 2 },
+	{ agl_voice_ecns, 2 },
 	{ agl_node_type_unknown, 0 }
 };
 
@@ -418,6 +421,7 @@ static usecase_def usecasemap[] = {
 	{"hfp_uplink", "Hfp"},
 	{"sdars_tuner_local_amp", "SDARS Tuner Local AMP"},
 	{"icc_call", "Icc_call"},
+	{"voice_ecns", "Voice_ECNS"},
 	{NULL, NULL}
 };
 
@@ -429,6 +433,7 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp_wb",                "Record", "Reject"},
 	{"Hfp",                   "Record", "Reject"},
 	{"SDARS Tuner Local AMP", "Record", "SwitchNull"},
+	{"Voice_ECNS",            "Record", "SwitchOff"},
 	{"Icc_call",              "Record", "SwitchOff"},
 	{"Record",                "HiFi", "Reject"},
 	{"HiFi",                  "HiFi", "SwitchCork"},
@@ -436,6 +441,7 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp_wb",                "HiFi", "ConDuck"},
 	{"Hfp",                   "HiFi", "ConDuck"},
 	{"SDARS Tuner Local AMP", "HiFi", "SwitchNull"},
+	{"Voice_ECNS",            "HiFi", "ConMix"},
 	{"Icc_call",              "HiFi", "ConMix"},
 	{"Record",                "Navigation", "ConMix"},
 	{"HiFi",                  "Navigation", "ConDuck"},
@@ -443,6 +449,7 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp_wb",                "Navigation", "ConMix"},
 	{"Hfp",                   "Navigation", "ConMix"},
 	{"SDARS Tuner Local AMP", "Navigation", "ConDuck"},
+	{"Voice_ECNS",            "Navigation", "ConMix"},
 	{"Icc_call",              "Navigation", "ConMix"},
 	{"Record",                "Hfp_wb", "SwitchNull"},
 	{"HiFi",                  "Hfp_wb", "SwitchCork"},
@@ -450,6 +457,7 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp_wb",                "Hfp_wb", "SwitchNull"},
 	{"Hfp",                   "Hfp_wb", "SwitchNull"},
 	{"SDARS Tuner Local AMP", "Hfp_wb", "SwitchNull"},
+	{"Voice_ECNS",            "Hfp_wb", "SwitchOff"},
 	{"Icc_call",              "Hfp_wb", "SwitchOff"},
 	{"Record",                "Hfp", "SwitchNull"},
 	{"HiFi",                  "Hfp", "SwitchCork"},
@@ -457,6 +465,7 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp_wb",                "Hfp", "SwitchNull"},
 	{"Hfp",                   "Hfp", "SwitchNull"},
 	{"SDARS Tuner Local AMP", "Hfp", "SwitchNull"},
+	{"Voice_ECNS",            "Hfp", "SwitchOff"},
 	{"Icc_call",              "Hfp", "SwitchOff"},
 	{"Record",                "SDARS Tuner Local AMP", "Reject"},
 	{"HiFi",                  "SDARS Tuner Local AMP", "SwitchCork"},
@@ -464,6 +473,7 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp_wb",                "SDARS Tuner Local AMP", "ConMix"},
 	{"Hfp",                   "SDARS Tuner Local AMP", "ConMix"},
 	{"SDARS Tuner Local AMP", "SDARS Tuner Local AMP", "SwitchNull"},
+	{"Voice_ECNS",            "SDARS Tuner Local AMP", "Reject"},
 	{"Icc_call",              "SDARS Tuner Local AMP", "SwitchNull"},
 	{"Record",                "Icc_call", "SwitchOff"},
 	{"HiFi",                  "Icc_call", "ConMix"},
@@ -471,6 +481,7 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp_wb",                "Icc_call", "Reject"},
 	{"Hfp",                   "Icc_call", "Reject"},
 	{"SDARS Tuner Local AMP", "Icc_call", "SwitchNull"},
+	{"Voice_ECNS",            "Voice_ECNS", "SwitchOff"},
 	{"Icc_call",              "Icc_call", "SwitchOff"},
 	{NULL, NULL, NULL}
 };

@@ -830,6 +830,8 @@ agl_ucm_type agl_ucm_type_from_str (const char *str)
 		type = agl_ucm_hfp_wb;
 	else if (pa_streq (str, "SDARS Tuner Local AMP"))
 		type = agl_ucm_sdars_tuner_local_amp;
+	else if (pa_streq (str, "Voice_ECNS"))
+		type = agl_ucm_voice_ecns;
 	else if (pa_streq (str, "Icc_call"))
 		type = agl_ucm_icc_call;
 	else
