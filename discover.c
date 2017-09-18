@@ -29,6 +29,9 @@
 #include "utils.h"
 #include "classify.h"
 #include "router.h"
+#ifdef ENABLE_VAPM
+#include "agl_vapm.h"
+#endif
 
 #define MAX_CARD_TARGET 4    /* max number of managed sinks/sources per card */
 #define MAX_NAME_LENGTH 256  /* max sink/source name length */
@@ -790,6 +793,19 @@ void agl_discover_add_sink_input (struct userdata *u, pa_sink_input *sinp)
 	if (!node) return;
 
 	node->paidx   = sinp->index;
+#ifdef ENABLE_VAPM
+	if (agl_vapm_register_client (u, node)) {
+		pa_log_debug("%s %d VAPM: Failed to register client.",
+				__func__, __LINE__);
+		return;
+	}
+	if (agl_vapm_request_permission (u, node)) {
+		pa_log_debug("%s %d VAPM: Failed to request permission.",
+				__func__, __LINE__);
+		agl_vapm_deregister_client (u, node);
+		return;
+	}
+#endif
 	 /* start routing */
 	agl_router_register_node (u, node);
 
@@ -816,6 +832,18 @@ void agl_discover_remove_sink_input (struct userdata *u, pa_sink_input *sinp)
 	node = agl_node_get_from_client (u, sinp->client, sinp, agl_input);
 	if (!node) return;
 
+#ifdef ENABLE_VAPM
+	if (agl_vapm_release_permission (u, node)) {
+		pa_log_debug("%s %d VAPM: Failed to release permission.",
+				__func__, __LINE__);
+		return;
+	}
+	if (agl_vapm_deregister_client (u, node)) {
+		pa_log_debug("%s %d VAPM: Failed to deregister client.",
+				__func__, __LINE__);
+		return;
+	}
+#endif
 	 /* stop routing */
 	agl_router_unregister_node (u, node);
 

@@ -27,6 +27,9 @@
 #include <pulsecore/module.h>
 #include <alsa/use-case.h> /* for UCM */
 #include <pulse/pulseaudio.h>
+#ifdef ENABLE_VAPM
+#include <vapm_lib/vapm.h>
+#endif
 
 #define AM_ID_INVALID 65535		/* invalid state in several places */
 
@@ -65,6 +68,40 @@ typedef struct {
     uint32_t source;
 } pa_agl_state;
 
+#ifdef ENABLE_VAPM
+typedef int32_t (*vapm_fe_init_t) (void);
+typedef int32_t (*vapm_fe_deinit_t) (void);
+typedef vapm_handle_t (*vapm_register_t) (vapm_vm_t, vapm_callback_t);
+typedef int32_t (*vapm_deregister_t) (vapm_handle_t);
+typedef int32_t (*vapm_request_t) (vapm_handle_t);
+typedef int32_t (*vapm_release_t) (vapm_handle_t);
+typedef void (*agl_vapm_effect) (struct userdata *, agl_node *, pa_sink_input *, bool);
+
+struct agl_vapm {
+	void               *hdl;                /* dynamic link handle */
+	vapm_fe_init_t     init;                /* frontend server init */
+	vapm_fe_deinit_t   deinit;              /* frontend server deinit */
+	vapm_register_t    register_client;     /* client register */
+	vapm_deregister_t  deregister_client;   /* client deregister */
+	vapm_request_t     request_permission;  /* client request permission */
+	vapm_release_t     release_permission;  /* client release permission */
+	vapm_callback_t    cb;                  /* frontend callback */
+	vapm_handle_t      handle;              /* client handle */
+	pthread_mutex_t    lock;                /* mutex */
+	int32_t            reg_count;           /* register counter */
+	int32_t            act_count;           /* active counter */
+};
+typedef struct agl_vapm agl_vapm;
+
+struct agl_vapm_node {
+	struct agl_vapm_node *prev;
+	struct agl_vapm_node *next;
+	struct userdata *u;
+	agl_node *node;
+};
+typedef struct agl_vapm_node agl_vapm_node;
+#endif
+
 struct userdata {
 	pa_core       *core;
 	pa_module     *module;
@@ -78,6 +115,9 @@ struct userdata {
 	agl_tracker    *tracker;
 	pa_agl_state state;
 	snd_use_case_mgr_t *ucm_mgr;
+#ifdef ENABLE_VAPM
+	agl_vapm       *vapm;
+#endif
 };
 
  /* application classes */

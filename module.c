@@ -44,6 +44,9 @@ $ pactl load-module mypamodule
 #include "router.h"			/* for "struct agl_router" */
 #include "discover.h"			/* for "struct agl_discover" */
 #include "tracker.h"			/* for "struct agl_tracker" */
+#ifdef ENABLE_VAPM
+#include "agl_vapm.h"
+#endif
 
 #ifndef DEFAULT_CONFIG_DIR
 #define DEFAULT_CONFIG_DIR "/etc/pulse"
@@ -116,6 +119,9 @@ int pa__init (pa_module *m)
 	u->router    = agl_router_init (u);
 	u->discover  = agl_discover_init (u);
 	u->tracker   = agl_tracker_init (u);
+#ifdef ENABLE_VAPM
+	u->vapm      = agl_vapm_init (u);
+#endif
 
 	m->userdata = u;
 
@@ -130,6 +136,9 @@ int pa__init (pa_module *m)
 
 	agl_snd_card_utils_init (u);
 
+#ifdef ENABLE_VAPM
+	agl_vapm_create_fe_service (u);
+#endif
 	 /* end */
 end:
 	pa_modargs_free (ma);
@@ -148,6 +157,9 @@ void pa__done (pa_module *m)
 	pa_assert (m);
 
 	if (u = m->userdata) {
+#ifdef ENABLE_VAPM
+		agl_vapm_done (u);
+#endif
 		agl_tracker_done (u);
 		agl_discover_done (u);
 		agl_router_done (u);
