@@ -474,7 +474,7 @@ static behavior_def behaviorMatrix[] = {
 	{"Hfp",                   "SDARS Tuner Local AMP", "ConMix"},
 	{"SDARS Tuner Local AMP", "SDARS Tuner Local AMP", "SwitchNull"},
 	{"Voice_ECNS",            "SDARS Tuner Local AMP", "Reject"},
-	{"Icc_call",              "SDARS Tuner Local AMP", "SwitchNull"},
+	{"Icc_call",              "SDARS Tuner Local AMP", "Reject"},
 	{"Record",                "Icc_call", "SwitchOff"},
 	{"HiFi",                  "Icc_call", "ConMix"},
 	{"Navigation",            "Icc_call", "ConMix"},
