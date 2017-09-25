@@ -103,7 +103,7 @@ static int agl_snd_utils_find_ucm_verb (const char *role, char **ret_ucm_verb)
 
 	pa_log_info("Media Role from property is %s", role);
 
-	while (!usecasemap_node == NULL) {
+	while (usecasemap_node != NULL) {
 		if (!strncmp(role, usecasemap_node->usecasemap.media_role, strlen(role)+1)){
 			*ret_ucm_verb = usecasemap_node->usecasemap.ucm_verb;
 			err = 0;
@@ -434,7 +434,7 @@ static pa_hook_result_t agl_snd_card_utils_sink_state_changed_cb (void *hook_dat
 
 	/* Bypass null sinks with device.class "abstract" */
 	dev_class = pa_proplist_gets(data->proplist, PA_PROP_DEVICE_CLASS);
-	if (!pa_streq(dev_class, "sound"))
+	if (!dev_class || !pa_streq(dev_class, "sound"))
 		goto sink_state_changed_end;
 
 	/* FIXME: Find media role from sink name, and
@@ -488,7 +488,7 @@ static pa_hook_result_t agl_snd_card_utils_source_state_changed_cb (void *hook_d
 
 	/* Bypass monitor sources with device.class "monitor" */
 	dev_class = pa_proplist_gets(data->proplist, PA_PROP_DEVICE_CLASS);
-	if (!pa_streq(dev_class, "sound"))
+	if (!dev_class || !pa_streq(dev_class, "sound"))
 		goto source_state_changed_end;
 
 	/* FIXME: Find media role from source name, and
@@ -604,12 +604,12 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_volume_changed_cb(void *ho
 		value = (float)sinp->volume.values[0];
 		if (value < 0.0) {
 			pa_log_info("%s: (%f) Under 0.0, assuming 0.0\n", __func__, value);
-			value = 0.0;
+			value = 0.0f;
 		} else {
-			value = ((value > 15.000000) ? 1.0 : (value / 15));
+			value = ((value > 15.000000f) ? 1.0f : (value / 15));
 			pa_log_info("%s: Volume brought with in range (%f)\n", __func__, value);
 		}
-		vol = lrint((value * 0x2000) + 0.5);
+		vol = (int)rintf((value * 0x2000) + 0.5f);
 
 		agl_snd_card_utils_mixer_set_volume(vol, hfp_volume_ctl_name);
 	} else
@@ -801,13 +801,15 @@ int agl_snd_card_utils_done (struct userdata *u){
 		usecasemap_list_head = usecasemap_node;
 	}
 
-	err = snd_use_case_mgr_close(u->ucm_mgr);
-	if (err < 0){
-		pa_log_info("UCM failed to close");
-	}
-	else{
-		pa_log_info("UCM closed");
-		u->ucm_mgr = NULL;
+	if(u && u->ucm_mgr) {
+		err = snd_use_case_mgr_close(u->ucm_mgr);
+		if (err < 0){
+			pa_log_info("UCM failed to close");
+		}
+		else{
+			pa_log_info("UCM closed");
+			u->ucm_mgr = NULL;
+		}
 	}
 
 	return err;

@@ -67,7 +67,7 @@ agl_null_source *agl_utils_create_null_source (struct userdata *u, const char *n
 	if (!name)
 		name = DEFAULT_NULL_SOURCE_NAME;	/* default is "null.agl" */
 
-	snprintf (args, sizeof(args), "source_name=\"%s.%d\" channels=4 rate=48000 channel_map=\"front\-left\,front\-right\,rear\-left\,rear\-right\"", name, agl_utils_new_stamp ());
+	snprintf (args, sizeof(args), "source_name=\"%s.%d\" channels=4 rate=48000 channel_map=\"front\\-left\\,front\\-right\\,rear\\-left\\,rear\\-right\"", name, agl_utils_new_stamp ());
 	module = pa_module_load (core, "module-null-source", args);
 	source = NULL;
 
@@ -361,6 +361,10 @@ void agl_utils_switch2null (struct userdata *u, struct agl_node *node, const cha
 
 		if (up) {
 			sink = agl_utils_get_null_sink (u, node->nullsink);
+			if(!sink) {
+				pa_log_error("can't find nullsink input for '%s'", node->amname);
+				return;
+			}
 			if (pa_sink_input_move_to(sin, sink, false) < 0) {
 				pa_log_error("move input to %s failed!", sink->name);
 				return;
@@ -368,6 +372,10 @@ void agl_utils_switch2null (struct userdata *u, struct agl_node *node, const cha
 		}
 		else {
 			sink = agl_utils_get_alsa_sink (u, name);
+			if(!sink) {
+				pa_log_error("can't find alsa sink input for '%s'", node->amname);
+				return;
+			}
 			if (pa_sink_input_move_to(sin, sink, false) < 0) {
 				pa_log_error("move input to %s failed!", sink->name);
 				return;
@@ -501,7 +509,7 @@ pa_source *agl_utils_get_alsa_source (struct userdata *u, const char *name)
 {
 	pa_core *core;
 	pa_source *source;
-	int idx;
+	uint32_t idx;
 
 	pa_assert (u);
 	pa_assert_se ((core = u->core));

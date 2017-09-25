@@ -131,7 +131,6 @@ int pa__init (pa_module *m)
 	agl_snd_card_utils_init (u);
 
 	 /* end */
-end:
 	pa_modargs_free (ma);
 
 	return 0;

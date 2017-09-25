@@ -230,6 +230,10 @@ static void handle_alsa_card (struct userdata *u, pa_card *card)
 		pa_log_debug ("Card not accepted, not managed by udev\n");*/
 
 	handle_alsa_card_sinks_and_sources (u, card, &data, cid);
+
+	pa_xfree(data.paname);
+	pa_xfree(data.amname);
+	pa_xfree(data.key);
 }
                                               ;
 static void handle_alsa_card_sinks_and_sources (struct userdata *u, pa_card *card, agl_node *data, const char *cardid)
@@ -241,13 +245,16 @@ static void handle_alsa_card_sinks_and_sources (struct userdata *u, pa_card *car
 	char *sources[MAX_CARD_TARGET+1]; /* discovered sources array */
 	char namebuf[MAX_NAME_LENGTH+1]; /* discovered sink/source name buf.*/
 	const char *alsanam;
-	char paname[MAX_NAME_LENGTH+1];
-	char amname[MAX_NAME_LENGTH+1];
+	char *paname;
+	char *amname;
 	int i, j, k;
 
 	pa_assert (card);
 	pa_assert (card->profiles);
 	pa_assert_se (discover = u->discover);
+
+	paname = pa_xmalloc0 ((MAX_NAME_LENGTH+1)*sizeof(char));
+	amname = pa_xmalloc0 ((MAX_NAME_LENGTH+1)*sizeof(char));
 
 	alsanam = pa_proplist_gets (card->proplist, "alsa.card_name");
 	data->paname = paname;
@@ -358,7 +365,7 @@ static void handle_card_ports (struct userdata *u, agl_node *data, pa_card *card
 	void *state;
         bool created;
 	bool have_ports = false;
-	char key[MAX_NAME_LENGTH+1];
+	char *key;
 	const char *amname = data->amname;
 
 	pa_assert (u);
@@ -366,6 +373,7 @@ static void handle_card_ports (struct userdata *u, agl_node *data, pa_card *card
 	pa_assert (card);
 	pa_assert (prof);
 
+	key = pa_xmalloc0 ((MAX_NAME_LENGTH+1)*sizeof(char));
 	if (card->ports) {
 		PA_HASHMAP_FOREACH (port, card->ports, state) {
 			if (port->profiles &&
@@ -394,6 +402,9 @@ static void handle_card_ports (struct userdata *u, agl_node *data, pa_card *card
 
 	amname = "";
 	data->amname = amname;
+
+	if(!data->key)
+		pa_xfree(key);
 }
 
 static const char *node_key (struct userdata *u, agl_direction direction,

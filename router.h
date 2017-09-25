@@ -111,8 +111,8 @@ int agl_router_reject_effect (struct userdata *, agl_rtgroup *, agl_node *, bool
 int agl_router_mix_effect (struct userdata *, agl_rtgroup *, agl_node *, bool);
 agl_rtgroup_effect_t agl_router_get_effect_fct (const char *);
 
-agl_acceptset *agl_acceptset_init ();
-void *agl_acceptset_done (agl_rtgroup *);
+agl_acceptset *agl_acceptset_init (void);
+void agl_acceptset_done (agl_rtgroup *);
 int agl_acceptset_add_effect (agl_acceptset *, const char *);
 bool agl_find_accept_fct(agl_acceptset *, const char *);
 

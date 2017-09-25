@@ -69,7 +69,7 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 	int filefd;
 	struct stat filestat;
 	void *filemap;
-	struct json_object *fjson, *root, *sct, *elt, *selt, *sct2, *sct0;
+	struct json_object *fjson, *root, *sct, *elt, *selt, *sct2, *sct0, *tmp;
 	const char *val;
 	int len, i, len2, j;
 
@@ -91,14 +91,14 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 
 	 /* is the file a JSON file, and if it is, does it have a "config" root ? */
 	fjson = json_tokener_parse (filemap);
-	root = json_object_object_get (fjson, "config");
+	json_object_object_get_ex (fjson, "config", &root);
 	if (!fjson || !root) {
 		pa_log_info ("could not parse JSON configuration file");
 		return false;
 	}
 
 	 /* [zones] section */
-	sct = json_object_object_get (root, "zones");
+	json_object_object_get_ex (root, "zones", &sct);
 	if (!sct) return false;
 	len = json_object_array_length (sct);
 	for (i = 0; i < len; i++) {
@@ -108,28 +108,39 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 	}
 
 	 /* [rtgroups] section */
-	sct = json_object_object_get (root, "rtgroups");
+	json_object_object_get_ex (root, "rtgroups", &sct);
 	if (!sct) return false;
 	len = json_object_array_length (sct);
 	for (i = 0; i < len; i++) {
 		const char *name, *type, *card, *accept_fct, *effect_fct;
 		elt = json_object_array_get_idx (sct, i);
-		 name = json_object_get_string (json_object_object_get (elt, "name"));
-		 type = json_object_get_string (json_object_object_get (elt, "type"));
-		 card = json_object_get_string (json_object_object_get (elt, "card"));
-		 sct2 = json_object_object_get (elt, "accept_fct");
-		 agl_acceptset *acceptset = agl_acceptset_init ();
-		 agl_accept *accept_list;
-		 if(sct2) {
-		 len2 = json_object_array_length (sct2);
+		json_object_object_get_ex (elt, "name", &tmp);
+		if (!tmp) return false;
+		name = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "type", &tmp);
+		if (!tmp) return false;
+		type = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "card", &tmp);
+		if (!tmp) return false;
+		card = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "accept_fct", &sct2);
+		if (!sct2)
+			pa_log_info("Doesn't have accept function list.");
+		agl_acceptset *acceptset = agl_acceptset_init ();
+		agl_accept *accept_list;
+		if(sct2) {
+			len2 = json_object_array_length (sct2);
 			for (j = 0; j < len2; j++) {
 				selt = json_object_array_get_idx (sct2, j);
-					accept_fct = json_object_get_string(selt);
-					agl_acceptset_add_effect (acceptset, accept_fct);
+				accept_fct = json_object_get_string(selt);
+				agl_acceptset_add_effect (acceptset, accept_fct);
             }
-		 }
-
-		 effect_fct = json_object_get_string (json_object_object_get (elt, "effect_fct"));
+		}
+		json_object_object_get_ex (elt, "effect_fct", &tmp);
+		if (tmp)
+			effect_fct = json_object_get_string (tmp);
+		else
+			effect_fct = NULL;
 		agl_router_create_rtgroup (u, pa_streq(type, "OUTPUT") ? agl_output : agl_input,
 					      name, card,
 					      acceptset,
@@ -137,17 +148,25 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 	}
 
 	 /* [classmap] section */
-	sct = json_object_object_get (root, "classmap");
+	json_object_object_get_ex (root, "classmap", &sct);
 	if (!sct) return false;
 	len = json_object_array_length (sct);
 	for (i = 0; i < len; i++) {
 		const char *class, *type, *rtgroup;
 		int zone;
 		elt = json_object_array_get_idx (sct, i);
-		 class = json_object_get_string (json_object_object_get (elt, "class"));
-		 type = json_object_get_string (json_object_object_get (elt, "type"));
-		 zone = json_object_get_int (json_object_object_get (elt, "zone"));
-		 rtgroup = json_object_get_string (json_object_object_get (elt, "rtgroup"));
+		json_object_object_get_ex (elt, "class", &tmp);
+		if (!tmp) return false;
+		class = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "type", &tmp);
+		if (!tmp) return false;
+		type = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "zone", &tmp);
+		if (!tmp) return false;
+		zone = json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "rtgroup", &tmp);
+		if (!tmp) return false;
+		rtgroup = json_object_get_string (tmp);
 		agl_router_assign_class_to_rtgroup (u, agl_node_type_from_str (class),
 						       zone,
 						       pa_streq(type, "OUTPUT") ? agl_output : agl_input,
@@ -155,106 +174,157 @@ bool agl_config_dofile (struct userdata *u, const char *path)
 	}
 
 	 /* [typemap] section */
-	sct = json_object_object_get (root, "typemap");
+	json_object_object_get_ex (root, "typemap", &sct);
 	if (!sct) return false;
 	len = json_object_array_length (sct);
 	for (i = 0; i < len; i++) {
 		const char *id, *type;
 		elt = json_object_array_get_idx (sct, i);
-		 id = json_object_get_string (json_object_object_get (elt, "id"));
-		 type = json_object_get_string (json_object_object_get (elt, "type"));
+		json_object_object_get_ex (elt, "id", &tmp);
+		if (!tmp) return false;
+		id = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "type", &tmp);
+		if (!tmp) return false;
+		type = json_object_get_string (tmp);
 		agl_nodeset_add_role (u, id, agl_node_type_from_str (type), NULL);
 	}
 
 	 /* [priormap] section */
-	sct = json_object_object_get (root, "priormap");
+	json_object_object_get_ex (root, "priormap", &sct);
 	if (!sct) return false;
 	len = json_object_array_length (sct);
 	for (i = 0; i < len; i++) {
 		const char *class;
 		int priority;
 		elt = json_object_array_get_idx (sct, i);
-		 class = json_object_get_string (json_object_object_get (elt, "class"));
-		 priority = json_object_get_int (json_object_object_get (elt, "priority"));
+		json_object_object_get_ex (elt, "class", &tmp);
+		if (!tmp) return false;
+		class = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "priority", &tmp);
+		if (!tmp) return false;
+		priority = json_object_get_int (tmp);
 		agl_router_assign_class_priority (u, agl_node_type_from_str (class), priority);
 	}
 
 		/* [usecasemap] section */
-	 sct = json_object_object_get (root, "usecasemap");
-	 if (!sct) return false;
-	 len = json_object_array_length (sct);
-	 for (i = 0; i < len; i++) {
-		 const char *media_role;
-		 const char *ucm_verb;
-		 elt = json_object_array_get_idx (sct, i);
-			media_role = json_object_get_string (json_object_object_get (elt, "media_role"));
-			ucm_verb = json_object_get_string (json_object_object_get (elt, "ucm_verb"));
-		 agl_snd_card_utils_add_usecasemap (media_role, ucm_verb);
-	 }
+	json_object_object_get_ex (root, "usecasemap", &sct);
+	if (!sct) return false;
+	len = json_object_array_length (sct);
+	for (i = 0; i < len; i++) {
+		const char *media_role;
+		const char *ucm_verb;
+		elt = json_object_array_get_idx (sct, i);
+		json_object_object_get_ex (elt, "media_role", &tmp);
+		if (!tmp) return false;
+		media_role = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "ucm_verb", &tmp);
+		if (!tmp) return false;
+		ucm_verb = json_object_get_string (tmp);
+		agl_snd_card_utils_add_usecasemap (media_role, ucm_verb);
+	}
 
-	  /* [behaviorMatrix] section */
-	 sct = json_object_object_get(root, "behaviorMatrix");
-	 if (!sct) return false;
-	 len = json_object_array_length (sct);
-	 elt = json_object_array_get_idx (sct, 0);
-	 sct0 = json_object_object_get(elt, "initCase");
-	 for (i = 1; i < len; i++) {
-		 const char *initcase;
-		 const char *triggercase;
-		 const char *behavior;
-		 agl_router *router = u->router;
-		 elt = json_object_array_get_idx (sct, i);
-		 triggercase = json_object_get_string (json_object_object_get (elt, "triggerCase"));
-		 sct2 = json_object_object_get(elt, "behavior");
-		 len2 = json_object_array_length (sct2);
-		 for (j = 0; j < len2; j++) {
-			 selt = json_object_array_get_idx (sct2, j);
-			 behavior = json_object_get_string (selt);
-			 initcase = json_object_get_string (json_object_array_get_idx (sct0, j));
-			 agl_router_add_behavior_matrix (u, initcase, triggercase, behavior);
-		 }
-	 }
+	 /* [behaviorMatrix] section */
+	json_object_object_get_ex(root, "behaviorMatrix", &sct);
+	if (!sct) return false;
+	len = json_object_array_length (sct);
+	elt = json_object_array_get_idx (sct, 0);
+	json_object_object_get_ex(elt, "initCase", &sct0);
+	if (!sct0) return false;
+	for (i = 1; i < len; i++) {
+		const char *initcase;
+		const char *triggercase;
+		const char *behavior;
+		agl_router *router = u->router;
+		elt = json_object_array_get_idx (sct, i);
+		json_object_object_get_ex (elt, "triggerCase", &tmp);
+		if (!tmp) return false;
+		triggercase = json_object_get_string (tmp);
+		json_object_object_get_ex(elt, "behavior", &sct2);
+		if (!sct2) return false;
+		len2 = json_object_array_length (sct2);
+		for (j = 0; j < len2; j++) {
+			selt = json_object_array_get_idx (sct2, j);
+			behavior = json_object_get_string (selt);
+			initcase = json_object_get_string (json_object_array_get_idx (sct0, j));
+			agl_router_add_behavior_matrix (u, initcase, triggercase, behavior);
+		}
+	}
 
 	 /* [audio_sinks] section */
-	sct = json_object_object_get (root, "audio_sinks");
+	json_object_object_get_ex (root, "audio_sinks", &sct);
 	if (!sct) return false;
 	len = json_object_array_length (sct);
 	for (i = 0; i < len; i++) {
 		agl_audio_sink_prop sink_prop;
 		memset (&sink_prop, 0 , sizeof(agl_audio_sink_prop));
 		elt = json_object_array_get_idx (sct, i);
-		 sink_prop.name = json_object_get_string (json_object_object_get (elt, "name"));
-		 sink_prop.device = json_object_get_string (json_object_object_get (elt, "device"));
-		 sink_prop.ucm_verb= json_object_get_string (json_object_object_get (elt, "ucm_verb"));
-		 sink_prop.num_channels= json_object_get_int (json_object_object_get (elt, "num_channels"));
-		 sink_prop.sampling_rate= json_object_get_int (json_object_object_get (elt, "sampling_rate"));
-		 sink_prop.fragment_size= json_object_get_int (json_object_object_get (elt, "fragment_size"));
-		 sink_prop.fragment_count= json_object_get_int (json_object_object_get (elt, "fragment_count"));
-		 sink_prop.format= json_object_get_string (json_object_object_get (elt, "format"));
-		  sink_prop.mmap= json_object_get_int (json_object_object_get (elt, "mmap"));
+		json_object_object_get_ex (elt, "name", &tmp);
+		if (!tmp) return false;
+		sink_prop.name = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "device", &tmp);
+		if (!tmp) return false;
+		sink_prop.device = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "ucm_verb", &tmp);
+		if (!tmp) return false;
+		sink_prop.ucm_verb= pa_xstrdup(json_object_get_string (tmp));
+		json_object_object_get_ex (elt, "num_channels", &tmp);
+		if (!tmp) return false;
+		sink_prop.num_channels= json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "sampling_rate", &tmp);
+		if (!tmp) return false;
+		sink_prop.sampling_rate= json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "fragment_size", &tmp);
+		if (!tmp) return false;
+		sink_prop.fragment_size= json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "fragment_count", &tmp);
+		if (!tmp) return false;
+		sink_prop.fragment_count= json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "format", &tmp);
+		if (!tmp) return false;
+		sink_prop.format= json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "mmap", &tmp);
+		if (!tmp) return false;
+		sink_prop.mmap= json_object_get_int (tmp);
 		agl_snd_card_utils_add_sink_prop (&sink_prop);
 	}
 
 	 /* [audio_sources] section */
-	sct = json_object_object_get (root, "audio_sources");
+	json_object_object_get_ex (root, "audio_sources", &sct);
 	if (!sct) return false;
 	len = json_object_array_length (sct);
 	for (i = 0; i < len; i++) {
 		agl_audio_source_prop source_prop;
 		memset (&source_prop, 0 , sizeof(agl_audio_source_prop));
 		elt = json_object_array_get_idx (sct, i);
-		 source_prop.name = json_object_get_string (json_object_object_get (elt, "name"));
-		 source_prop.device = json_object_get_string (json_object_object_get (elt, "device"));
-		 source_prop.ucm_verb= json_object_get_string (json_object_object_get (elt, "ucm_verb"));
-		 source_prop.num_channels= json_object_get_int (json_object_object_get (elt, "num_channels"));
-		 source_prop.sampling_rate= json_object_get_int (json_object_object_get (elt, "sampling_rate"));
-		 source_prop.fragment_size= json_object_get_int (json_object_object_get (elt, "fragment_size"));
-		 source_prop.fragment_count= json_object_get_int (json_object_object_get (elt, "fragment_count"));
-		 source_prop.format= json_object_get_string (json_object_object_get (elt, "format"));
-		 source_prop.mmap= json_object_get_int (json_object_object_get (elt, "mmap"));
+		json_object_object_get_ex (elt, "name", &tmp);
+		if (!tmp) return false;
+		source_prop.name = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "device", &tmp);
+		if (!tmp) return false;
+		source_prop.device = json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "ucm_verb", &tmp);
+		if (!tmp) return false;
+		source_prop.ucm_verb= pa_xstrdup(json_object_get_string (tmp));
+		json_object_object_get_ex (elt, "num_channels", &tmp);
+		if (!tmp) return false;
+		source_prop.num_channels= json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "sampling_rate", &tmp);
+		if (!tmp) return false;
+		source_prop.sampling_rate= json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "fragment_size", &tmp);
+		if (!tmp) return false;
+		source_prop.fragment_size= json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "fragment_count", &tmp);
+		if (!tmp) return false;
+		source_prop.fragment_count= json_object_get_int (tmp);
+		json_object_object_get_ex (elt, "format", &tmp);
+		if (!tmp) return false;
+		source_prop.format= json_object_get_string (tmp);
+		json_object_object_get_ex (elt, "mmap", &tmp);
+		if (!tmp) return false;
+		source_prop.mmap= json_object_get_int (tmp);
 		agl_snd_card_utils_add_source_prop (&source_prop);
 	}
-
 
 	json_object_object_del (fjson, "");
 	munmap (filemap, filestat.st_size);

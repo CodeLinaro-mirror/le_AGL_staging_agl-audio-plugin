@@ -167,78 +167,7 @@ bool agl_switch_setup_link (struct userdata *u, agl_node *from, agl_node *to)
 		}
 	}
 
-	/* 2) DEFAULT ROUTES : EITHER ONE OF "FROM" AND "TO" ARE DEFINED */
-	else {
-		pa_assert (from || to);
 
-		/* "TO" IS DEFINED */
-		if (to) {
-			switch (to->implement) {
-				/* STREAM DESTINATION */
-				case agl_stream:
-				switch (from->implement) {
-					/* STREAM TO STREAM : NOT IMPLEMENTED */
-					case agl_stream:
-						pa_log_debug ("routing to streams not implemented");
-						break;
-					/* DEVICE TO STREAM : OK */
-					case agl_device:
-						if (!setup_default_dev2stream_link(u, from, to))
-							return false;
-						break;
-					/* DEFAULT */
-					default:
-						pa_log ("can't setup link: invalid sink node");
-						return false;
-				}
-				break;
-
-				/* DEVICE DESTINATION */
-				case agl_device:
-				switch (from->implement) {
-					/* STREAM TO DEVICE : OK */
-					case agl_stream:
-						if (!setup_default_stream2dev_link (u, from, to))
-							return false;
-						break;
-					/* DEVICE TO DEVICE : OK */
-					case agl_device:
-						//if (!setup_default_dev2dev_link (u, from, to))
-						//	return false;
-						break;
-					/* DEFAULT */
-					default:
-						pa_log ("can't setup link: invalid source node");
-						return false;
-				}
-				break;
-				/* } */
-
-				/* DEFAULT DESTINATION : NULL */
-				default:
-					pa_log ("can't setup link");
-					return false;
-			}
-		}
-
-		/* ONLY "FROM" IS DEFINED */
-		else {
-			/* only works with a stream, use default input prerouting */
-			if (from->implement == agl_device) {
-				pa_log_debug ("default routing for a device input is not supported yet");
-				return false;
-			}
-			/* (the rest supposes "from->implement == agl_stream") */
-			/* refuse unknown node types for default routing */
-			if (from->type == agl_node_type_unknown) {
-				pa_log_debug ("default routing for unknown node type is refused");
-				return false;
-			}
-
-			if (!setup_default_stream2dev_link (u, from, to))
-				return false;
-		}
-	}
 
 	//pa_log_debug ("link %s => %s is established", from->amname, to->amname);
 
