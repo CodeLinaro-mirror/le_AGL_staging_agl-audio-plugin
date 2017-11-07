@@ -140,7 +140,6 @@ int pa__init (pa_module *m)
 	agl_vapm_create_fe_service (u);
 #endif
 	 /* end */
-end:
 	pa_modargs_free (ma);
 
 	return 0;

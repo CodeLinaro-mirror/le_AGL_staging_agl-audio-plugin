@@ -53,7 +53,7 @@ agl_loopnode *agl_loopnode_create (struct userdata *u, agl_loopnode_type type,
 	pa_source_output *sout;
 	pa_sink_input *sinp;
 	agl_loopnode *loopnode;
-	int idx;
+	uint32_t idx;
 	char args[256];
 
 	pa_assert (u);

@@ -193,7 +193,10 @@ int agl_router_switch_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *no
 		nodertg = pa_hashmap_get (router->rtgroups.input, agl_node_type_str (node->type));
 	else
 		nodertg = pa_hashmap_get (router->rtgroups.output, agl_node_type_str (node->type));
-	rtgnode = nodertg->node;
+	if (nodertg)
+		rtgnode = nodertg->node;
+	else
+		return 0;
 
 	if (new) {
 		pa_log_debug("[%d:%d] Apply SwitchNull effect...", node->index, node->paidx);
@@ -464,12 +467,17 @@ void agl_router_add_behavior_matrix(struct userdata *u, const char *initcase, co
 
 	ucm_type = agl_ucm_type_from_str(triggercase);
 
-	casemap = router->behaviormatrix.casemap[ucm_type];
-	pa_hashmap_put (casemap, initcase, behavior);
-	pa_hashmap_put (router->behaviormatrix.behaviormap, triggercase, casemap);
+	if (ucm_type != agl_ucm_type_unknown)
+		casemap = router->behaviormatrix.casemap[ucm_type];
+	else {
+		pa_log("Unknown ucm_verb !");
+		return;
+	}
+	pa_hashmap_put (casemap, (void *)initcase, (void *)behavior);
+	pa_hashmap_put (router->behaviormatrix.behaviormap, (void *)triggercase, casemap);
 
 	pa_log_debug ("initcase is '%s' triggercase is '%s', behavior is '%s'", initcase, triggercase, behavior);
-	return true;
+	return;
 }
 
 agl_behavior_type agl_router_get_behavior_type(struct userdata *u, const char *initcase, const char *triggercase)
@@ -514,7 +522,7 @@ bool agl_router_assign_class_to_rtgroup (struct userdata *u, agl_node_type class
 
 	if (class < 0 || class >= router->maplen) {
 		pa_log_debug ("Cannot assign class to routing group '%s': "
-			      "id %d out of range (0 - %d)",
+			      "id %d out of range (0 - %zu)",
 			      name, class, router->maplen);
 		return false;
 	}
@@ -682,12 +690,12 @@ void agl_router_register_node (struct userdata *u, agl_node *node)
 		if (rtg)
 			implement_route (u, node, rtg->node, agl_utils_new_stamp ());
 		else
-			implement_default_route (u, node, NULL, agl_utils_new_stamp ());
+			return;
 	} else {
 		if (rtg)
 			implement_route (u, node, rtg->node, agl_utils_new_stamp ());
 		else
-			implement_default_route (u, NULL, node, agl_utils_new_stamp ());
+			return;
 	}
 }
 
@@ -881,27 +889,7 @@ static agl_connection *conn_find_prev(struct userdata *u, agl_connection *conn)
 		return NULL;
 
 	pos = AGL_LIST_RELOCATE(agl_connection, link, conn->link.prev);
-	if (pos == head || pos == conn)
-		return NULL;
-	else
-		return pos;
-}
-
-/* find the connection next to target connection in the connect list */
-static agl_connection *conn_find_next(struct userdata *u, agl_connection *conn)
-{
-	agl_router *router;
-	agl_dlist *head;
-	agl_connection *pos;
-
-	pa_assert_se (router = u->router);
-	pa_assert_se (head = &router->connlist);
-
-	if (head->next == head || conn->link.next == head)
-		return NULL;
-
-	pos = AGL_LIST_RELOCATE(agl_connection, link, conn->link.next);
-	if (pos == head || pos == conn)
+	if (&pos->link == head || pos == conn)
 		return NULL;
 	else
 		return pos;
@@ -1065,7 +1053,7 @@ static void assign_suppress(struct userdata *u, agl_connection *conn, agl_connec
 	}
 }
 
-static void update_behavior_list (struct userdata *u, agl_dlist *end, int fg)
+static void update_behavior_list (struct userdata *u, agl_connection *end, int fg)
 {
 	agl_router *router;
 	agl_dlist *head;
@@ -1079,7 +1067,7 @@ static void update_behavior_list (struct userdata *u, agl_dlist *end, int fg)
 		return;
 
 	AGL_DLIST_FOR_EACH_SAFE(agl_connection, link, pos, n, head) {
-		if (&pos->link == end)
+		if (pos == end)
 			break;
 		behavior = get_behavior(u, pos, end);
 		if (behavior_is_switch(behavior)) {
@@ -1330,7 +1318,7 @@ void implement_route (struct userdata *u,
 
 				/* find target that conflict with trigger, and switch/apply suppress */
 				target = conn_find_prev(u, trigger);
-				if (!target || trigger_prio != agl_router_get_node_priority(u, target)) {
+				if (!target || trigger_prio != agl_router_get_node_priority(u, target->node)) {
 					/* not found target, return */
 					pa_log_debug("%s branch [4]", __func__);
 				} else {
@@ -1495,7 +1483,7 @@ void remove_routes (struct userdata *u, agl_node *start, agl_node *end, uint32_t
 	teardown_link(u, start, end);
 }
 
-agl_acceptset *agl_acceptset_init ()
+agl_acceptset *agl_acceptset_init (void)
 {
 	agl_acceptset *as;
 
@@ -1506,7 +1494,7 @@ agl_acceptset *agl_acceptset_init ()
 	return as;
 }
 
-void *agl_acceptset_done (agl_rtgroup *rtg)
+void agl_acceptset_done (agl_rtgroup *rtg)
 {
 agl_acceptset *as;
 

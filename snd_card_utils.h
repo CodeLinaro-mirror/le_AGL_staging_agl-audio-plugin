@@ -36,12 +36,12 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /* USE CASE MAP ("phone", "HiFi", ...) */
 typedef struct {
-	const char *media_role;
-	const char *ucm_verb;
+	char *media_role;
+	char *ucm_verb;
 	agl_ucm_type ucm_type;
 } agl_audio_usecasemap;
 
-typedef struct {
+typedef struct agl_audio_usecasemap_node{
 	agl_audio_usecasemap usecasemap;
 	struct agl_audio_usecasemap_node *next;
 } agl_audio_usecasemap_node;
@@ -50,7 +50,7 @@ typedef struct {
 typedef struct {
 	const char *name;
 	const char *device;
-	const char *ucm_verb;
+	char *ucm_verb;
 	uint32_t num_channels;
 	uint32_t sampling_rate;
 	uint32_t fragment_size;
@@ -59,13 +59,13 @@ typedef struct {
 	int mmap;
 } agl_audio_sink_prop, agl_audio_source_prop;
 
-typedef struct {
+typedef struct agl_audio_sink_prop_node{
 	agl_audio_sink_prop sink_prop;
 	uint32_t sink_index;
 	struct agl_audio_sink_prop_node *next;
 } agl_audio_sink_prop_node;
 
-typedef struct {
+typedef struct agl_audio_source_prop_node{
 	agl_audio_source_prop source_prop;
 	uint32_t source_index;
 	struct agl_audio_source_prop_node *next;
