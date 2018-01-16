@@ -44,6 +44,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define DEFAULT_SINK_USECASE "HiFi"
 #define DEFAULT_SOURCE_USECASE "Record"
 #define TOTAL_INIT_RETRIES 10
+#define IDENTIFIER_LEN 32 /* Define enough buffer for identifier checking */
 
 /*************************************************************************/
 /*                  STATIC STRUCTURE DECLARATIONS                        */
@@ -55,6 +56,9 @@ static agl_snd_card_utils_hooks pa_hooks;
 static char current_use_case_verb[128] = SND_USE_CASE_VERB_INACTIVE;
 static bool current_use_case_verb_active = false;
 static char hfp_volume_ctl_name[] = "PRI AUXPCM LOOPBACK Volume";
+
+static char identifier_verb[IDENTIFIER_LEN] = "_verb";
+static char identifier_enamods[IDENTIFIER_LEN] = "_enamods";
 
 /*************************************************************************/
 /*                  STATIC FUNCTION DECLARATIONS                         */
@@ -129,7 +133,7 @@ static int agl_snd_utils_activate_verb (struct userdata *u, const char *ucm_verb
 	else{
 		/* If there are no use-cases running, simply enable a verb */
 		if (!strncmp(current_use_case_verb, SND_USE_CASE_VERB_INACTIVE, strlen(SND_USE_CASE_VERB_INACTIVE)+1)){
-			err = snd_use_case_set(u->ucm_mgr, "_verb", ucm_verb);
+			err = snd_use_case_set(u->ucm_mgr, identifier_verb, ucm_verb);
 			if (err < 0){
 				pa_log_info("UCM Verb %s failed to set and returned err=%d",
 					ucm_verb, err);
@@ -167,7 +171,7 @@ static int agl_snd_utils_inactivate_verb (struct userdata *u, const char *ucm_ve
 	int ucm_mod_list_size, err = 0;
 
 	ucm_mod_list_size = snd_use_case_get_list(u->ucm_mgr,
-		"_enamods", &ucm_mod_list);
+		identifier_enamods, &ucm_mod_list);
 	pa_log_info("UCM Modifier List size is %d", ucm_mod_list_size);
 	err = snd_use_case_free_list(ucm_mod_list, ucm_mod_list_size);
 	if (err < 0){
@@ -194,7 +198,7 @@ static int agl_snd_utils_inactivate_verb (struct userdata *u, const char *ucm_ve
 
 		/* If this is the last modifier and current verb is not active, make current verb inactive */
 		if ((ucm_mod_list_size == 1) && !current_use_case_verb_active){
-			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+			err = snd_use_case_set(u->ucm_mgr, identifier_verb, SND_USE_CASE_VERB_INACTIVE);
 			if (err < 0){
 				pa_log_info("UCM Verb %s failed to Inactive and returned err=%d",
 					SND_USE_CASE_VERB_INACTIVE, err);
@@ -209,7 +213,7 @@ static int agl_snd_utils_inactivate_verb (struct userdata *u, const char *ucm_ve
 	/* If there are no concurrent use-cases running */
 	else{
 		if (!strncmp(current_use_case_verb, ucm_verb, strlen(ucm_verb)+1)){
-			err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+			err = snd_use_case_set(u->ucm_mgr, identifier_verb, SND_USE_CASE_VERB_INACTIVE);
 			if (err < 0){
 				pa_log_info("UCM Verb %s failed to Inactive and returned err=%d",
 					SND_USE_CASE_VERB_INACTIVE, err);
@@ -971,7 +975,7 @@ int agl_snd_card_utils_add_sink (struct userdata *u, agl_audio_sink_prop_node *s
 		sink_prop_node->sink_prop.fragment_size, sink_prop_node->sink_prop.fragment_count,
 		sink_prop_node->sink_prop.format, sink_prop_node->sink_prop.mmap);
 
-	err = snd_use_case_set(u->ucm_mgr, "_verb", sink_prop_node->sink_prop.ucm_verb);
+	err = snd_use_case_set(u->ucm_mgr, identifier_verb, sink_prop_node->sink_prop.ucm_verb);
 	if (err < 0){
 		pa_log_info("UCM Verb %s failed to set and returned err=%d",
 			sink_prop_node->sink_prop.ucm_verb, err);
@@ -993,7 +997,7 @@ int agl_snd_card_utils_add_sink (struct userdata *u, agl_audio_sink_prop_node *s
 		}
 	}
 
-	err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+	err = snd_use_case_set(u->ucm_mgr, identifier_verb, SND_USE_CASE_VERB_INACTIVE);
 	if (err < 0){
 		pa_log_info("UCM Verb %s failed to set and returned err=%d",
 			SND_USE_CASE_VERB_INACTIVE, err);
@@ -1031,7 +1035,7 @@ int agl_snd_card_utils_add_source (struct userdata *u, agl_audio_source_prop_nod
 		source_prop_node->source_prop.fragment_size, source_prop_node->source_prop.fragment_count,
 		source_prop_node->source_prop.format, source_prop_node->source_prop.mmap);
 
-	err = snd_use_case_set(u->ucm_mgr, "_verb", source_prop_node->source_prop.ucm_verb);
+	err = snd_use_case_set(u->ucm_mgr, identifier_verb, source_prop_node->source_prop.ucm_verb);
 	if (err < 0){
 		pa_log_info("UCM Verb %s failed to set and returned err=%d",
 			source_prop_node->source_prop.ucm_verb, err);
@@ -1053,7 +1057,7 @@ int agl_snd_card_utils_add_source (struct userdata *u, agl_audio_source_prop_nod
 		}
 	}
 
-	err = snd_use_case_set(u->ucm_mgr, "_verb", SND_USE_CASE_VERB_INACTIVE);
+	err = snd_use_case_set(u->ucm_mgr, identifier_verb, SND_USE_CASE_VERB_INACTIVE);
 	if (err < 0){
 		pa_log_info("UCM Verb %s failed to set and returned err=%d",
 			SND_USE_CASE_VERB_INACTIVE, err);

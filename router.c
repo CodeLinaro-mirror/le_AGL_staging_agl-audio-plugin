@@ -1089,7 +1089,7 @@ void print_route (struct userdata *u)
 	agl_dlist *head, *strlink;
 	agl_connection *pos, *n, *conn;
 	agl_node *strlink_node;
-	int i = 0, str_idx[MAX_STREAMLIST-1];
+	int i = 0, str_idx[MAX_STREAMLIST];
 
 	pa_assert_se (router = u->router);
 	pa_assert_se (head = &router->connlist);
@@ -1453,7 +1453,10 @@ void remove_routes (struct userdata *u, agl_node *start, agl_node *end, uint32_t
 		/* find new foreground after target is deleted */
 		foreground = conn_find_foreground(u);
 		/* update whole conn list behavior since foreground changed */
-		update_behavior_list(u, foreground, 1);
+		if (foreground)
+			update_behavior_list(u, foreground, 1);
+		else
+			pa_log_error("foreground is NULL");
 	} else {
 		/* update new added conn and forground behavior */
 		if (target->guest) {
@@ -1463,7 +1466,7 @@ void remove_routes (struct userdata *u, agl_node *start, agl_node *end, uint32_t
 
 			/* find new foreground after target is deleted */
 			foreground = conn_find_foreground(u);
-			if (foreground->idx != conn->idx) {
+			if (foreground && (foreground->idx != conn->idx)) {
 				behavior = get_behavior(u, foreground, conn);
 				if (behavior_is_switch(behavior)) {
 					assign_suppress(u, foreground, conn, behavior);

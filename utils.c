@@ -389,6 +389,10 @@ void agl_utils_switch2null (struct userdata *u, struct agl_node *node, const cha
 
 		if (up) {
 			source = agl_utils_get_null_source (u, node->nullsource);
+			if (!source) {
+				pa_log_error("source is NULL");
+				return;
+			}
 
 			if (pa_source_output_move_to(sout, source, false) < 0) {
 				pa_log_error("move output to %s failed!", source->name);
@@ -397,6 +401,10 @@ void agl_utils_switch2null (struct userdata *u, struct agl_node *node, const cha
 		}
 		else {
 			source = agl_utils_get_alsa_source (u, name);
+			if (!source) {
+				pa_log_error("source is NULL");
+				return;
+			}
 			if (pa_source_output_move_to(sout, source, false) < 0) {
 				pa_log_error("move output to %s failed!", source->name);
 				return;

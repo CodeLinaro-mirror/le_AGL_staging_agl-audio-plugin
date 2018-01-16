@@ -188,7 +188,7 @@ bool agl_switch_teardown_link (struct userdata *u, agl_node *from, agl_node *to)
 			agl_utils_destroy_null_source(u, to->nullsource);
 	}
 	/* ONLY "FROM" IS DEFINED */
-	else {
+	else if (from) {
 		/* only works with a stream */
 		if (from->implement == agl_device) {
 			pa_log_debug ("default routing for a device input is not supported");
