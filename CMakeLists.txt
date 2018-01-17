@@ -27,9 +27,9 @@ add_compile_options(-ffunction-sections -fdata-sections)
 
 SET(GVM_TYPE "" CACHE STRING "GVM type")
 if (GVM_TYPE)
-	add_definitions(-DENABLE_VAPM)
-	link_libraries(dl)
-	SET(extra_source_gvm "agl_vapm.c")
+	# add_definitions(-DENABLE_VAPM)
+	# link_libraries(dl)
+	# SET(extra_source_gvm "agl_vapm.c")
 endif()
 
 ###########################################################################
