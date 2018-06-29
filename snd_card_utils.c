@@ -542,7 +542,7 @@ static void agl_snd_card_utils_mixer_set_volume(int volume, const char *ctl_name
 		pa_log_error("no soundcards found...");
 		goto exit;
 	}
-	sprintf(card, "hw:%d", index);
+	snprintf(card, sizeof(card), "hw:%d", index);
 
 	if ((err = snd_ctl_open(&handle, card, 0)) < 0) {
 		pa_log_error("Control %s open error: %s", card, snd_strerror(err));
