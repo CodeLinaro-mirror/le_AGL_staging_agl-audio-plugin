@@ -60,9 +60,11 @@ static char hfp_volume_ctl_name[] = "PRI AUXPCM LOOPBACK Volume";
 static char identifier_verb[IDENTIFIER_LEN] = "_verb";
 static char identifier_enamods[IDENTIFIER_LEN] = "_enamods";
 
+static int bt_init_volume = 8192;
 /*************************************************************************/
 /*                  STATIC FUNCTION DECLARATIONS                         */
 /*************************************************************************/
+static void agl_snd_card_utils_mixer_set_volume(int volume, const char *ctl_name);
 
 static int agl_snd_utils_get_ucm_sound_card_name(char *snd_card_name)
 {
@@ -295,6 +297,9 @@ static pa_hook_result_t agl_snd_card_utils_source_output_put_cb (void *hook_data
 	err = agl_snd_utils_activate_verb(u, ucm_verb);
 	if (err < 0)
 		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
+
+	if (!strncmp(ucm_verb, "Hfp_wb", strlen("Hfp_wb")) || !strncmp(ucm_verb, "Hfp", strlen("Hfp")))
+		agl_snd_card_utils_mixer_set_volume(bt_init_volume, hfp_volume_ctl_name);
 
 	return PA_HOOK_OK;
 }
@@ -613,7 +618,7 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_volume_changed_cb(void *ho
 			value = ((value > 15.000000f) ? 1.0f : (value / 15));
 			pa_log_info("%s: Volume brought with in range (%f)\n", __func__, value);
 		}
-		vol = (int)rintf((value * 0x2000) + 0.5f);
+		bt_init_volume = vol = (int)rintf((value * 0x2000) + 0.5f);
 
 		agl_snd_card_utils_mixer_set_volume(vol, hfp_volume_ctl_name);
 	} else
