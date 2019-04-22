@@ -638,7 +638,7 @@ int agl_snd_card_utils_init (struct userdata *u)
 {
 	int num_verbs, retry_cnt, i, err = 0;
 	bool snd_card_found = false;
-	char card_name[256] = "apq8096-adp-agave-snd-card";
+	char card_name[256] = "sa8155-adp-star-snd-card";
 	const char **verb_list;
 	agl_audio_sink_prop_node *sink_prop_node;
 	agl_audio_source_prop_node *source_prop_node;
@@ -987,7 +987,7 @@ int agl_snd_card_utils_add_sink (struct userdata *u, agl_audio_sink_prop_node *s
 		goto end;
 	}
 
-	module = pa_module_load(core, "module-alsa-sink", args);
+	pa_module_load(&module, core, "module-alsa-sink", args);
 
 	if (!module){
 		pa_log ("failed to load alsa sink '%s'", sink_prop_node->sink_prop.name);
@@ -1047,7 +1047,7 @@ int agl_snd_card_utils_add_source (struct userdata *u, agl_audio_source_prop_nod
 		goto end;
 	}
 
-	module = pa_module_load(core, "module-alsa-source", args);
+	pa_module_load(&module, core, "module-alsa-source", args);
 
 	if (!module){
 		pa_log ("failed to load alsa source '%s'", source_prop_node->source_prop.name);

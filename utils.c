@@ -68,7 +68,7 @@ agl_null_source *agl_utils_create_null_source (struct userdata *u, const char *n
 		name = DEFAULT_NULL_SOURCE_NAME;	/* default is "null.agl" */
 
 	snprintf (args, sizeof(args), "source_name=\"%s.%d\" channels=4 rate=48000 channel_map=\"front\\-left\\,front\\-right\\,rear\\-left\\,rear\\-right\"", name, agl_utils_new_stamp ());
-	module = pa_module_load (core, "module-null-source", args);
+	pa_module_load (&module, core, "module-null-source", args);
 	source = NULL;
 
 	if (!module) {
@@ -135,7 +135,7 @@ agl_null_sink *agl_utils_create_null_sink (struct userdata *u, const char *name)
 		name = DEFAULT_NULL_SINK_NAME;	/* default is "null.agl" */
 
 	snprintf (args, sizeof(args), "sink_name=\"%s.%d\" channels=2", name, agl_utils_new_stamp ());
-	module = pa_module_load (core, "module-null-sink", args);
+	pa_module_load (&module, core, "module-null-sink", args);
 	sink = NULL;
 
 	if (!module) {

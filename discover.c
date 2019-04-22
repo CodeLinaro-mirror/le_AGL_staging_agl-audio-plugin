@@ -628,7 +628,7 @@ bool agl_discover_preroute_sink_input(struct userdata *u, pa_sink_input_new_data
 	 /* redirect sink input to NULL sink */
 	sink = agl_utils_get_null_sink (u, node->nullsink);
 //sink_input pointer to null sink
-	if (pa_sink_input_new_data_set_sink (data, sink, false))
+	if (pa_sink_input_new_data_set_sink (data, sink, false, false))
 		pa_log_debug ("set sink %u for new sink-input", sink->index);
 	else
 		pa_log ("can't set sink %u for new sink-input", sink->index);
@@ -909,7 +909,7 @@ bool agl_discover_preroute_source_output(struct userdata *u, pa_source_output_ne
 	 /* redirect source output to NULL source */
 	source = agl_utils_get_source (u, node->nullsource);
 	//sink_input pointer to null sink
-	if (pa_source_output_new_data_set_source (data, source, false))
+	if (pa_source_output_new_data_set_source (data, source, false, false))
 		pa_log_debug ("set source %u for new source-output", source->index);
 	else
 		pa_log ("can't set source %u for new source-output", source->index);

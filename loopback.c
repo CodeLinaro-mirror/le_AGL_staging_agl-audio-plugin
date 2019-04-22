@@ -65,7 +65,7 @@ agl_loopnode *agl_loopnode_create (struct userdata *u, agl_loopnode_type type,
 	sinam = agl_utils_get_sink_name (sink);
 
 	snprintf (args, sizeof(args), "source=\"%s\" sink=\"%s\"", sonam, sinam);
-	module = pa_module_load (core, "module-loopback", args);
+	pa_module_load (&module, core, "module-loopback", args);
 
 	if (!module) {
 		pa_log ("failed to load loopback for source '%s' & sink '%s'", sonam, sinam);
