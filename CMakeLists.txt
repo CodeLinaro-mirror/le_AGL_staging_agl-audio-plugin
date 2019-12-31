@@ -32,6 +32,11 @@ if (GVM_TYPE)
 	SET(extra_source_gvm "agl_vapm.c")
 endif()
 
+if (TARGET_BOARD_PLATFORM STREQUAL "sa6155")
+        add_definitions("-DPLATFORM_MSMSTEPPE")
+else ()
+        add_definitions("-DPLATFORM_MSMNILE")
+endif()
 ###########################################################################
 
 FIND_LIBRARY(ALSA_LIBS asound)
