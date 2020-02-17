@@ -309,23 +309,23 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_unlink_post_cb (void *hook
                                   void *slot_data)
 {
 	const char *role;
-	int err;
-	struct alsa_userdata *alsau;
 
 	pa_log_info("Callback received for sink_input_unlink_post");
 	pa_sink_input *data = (pa_sink_input *)call_data;
-	struct userdata *u = (struct userdata *)slot_data;
+	role = pa_proplist_gets(data->proplist, PA_PROP_MEDIA_ROLE);
 
-	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
-	if (!role) role = "none";
+	if ((NULL == data->sink) || (NULL == role)) {
+		pa_log_info("%s: pointer has already been deallocated.", __func__);
+		return PA_HOOK_CANCEL;
+	}
 
-	if (pa_streq (role, "sdars_tuner_local_amp") 
-		|| pa_streq (role, "hfp_uplink") || pa_streq (role, "hfp_downlink") 
-		|| pa_streq (role, "hfp_wb_uplink") || pa_streq (role, "hfp_wb_downlink") 
-		|| pa_streq (role, "icc_call")) {
+	if (pa_streq(role, "sdars_tuner_local_amp")
+		|| pa_streq(role, "hfp_uplink") || pa_streq(role, "hfp_downlink")
+		|| pa_streq(role, "hfp_wb_uplink") || pa_streq(role, "hfp_wb_downlink")
+		|| pa_streq(role, "icc_call")) {
 		pa_sink *s = data->sink;
-		pa_log_info ("Suspend sink immediately for hostless usecases!");
-		pa_sink_suspend(s, true, PA_SUSPEND_IDLE );
+		pa_log_info("Suspend sink immediately for hostless usecases!");
+		pa_sink_suspend(s, true, PA_SUSPEND_IDLE);
 	}
 
 	return PA_HOOK_OK;
@@ -336,22 +336,23 @@ static pa_hook_result_t agl_snd_card_utils_source_output_unlink_post_cb (void *h
                                   void *slot_data)
 {
 	const char *role;
-	int err;
 
 	pa_log_info("Callback received for source_output_unlink_post");
 	pa_source_output *data = (pa_source_output *)call_data;
-	struct userdata *u = (struct userdata *)slot_data;
+	role = pa_proplist_gets(data->proplist, PA_PROP_MEDIA_ROLE);
 
-	role = pa_proplist_gets (data->proplist, PA_PROP_MEDIA_ROLE);
-	if (!role) role = "none";
+	if ((NULL == data->source) || (NULL == role)) {
+		pa_log_info("%s: pointer has already been deallocated.", __func__);
+		return PA_HOOK_CANCEL;
+	}
 
-	if (pa_streq (role, "sdars_tuner_local_amp") 
-		|| pa_streq (role, "hfp_uplink") || pa_streq (role, "hfp_downlink") 
-		|| pa_streq (role, "hfp_wb_uplink") || pa_streq (role, "hfp_wb_downlink") 
-		|| pa_streq (role, "icc_call")) {
+	if (pa_streq(role, "sdars_tuner_local_amp")
+		|| pa_streq(role, "hfp_uplink") || pa_streq(role, "hfp_downlink")
+		|| pa_streq(role, "hfp_wb_uplink") || pa_streq(role, "hfp_wb_downlink")
+		|| pa_streq(role, "icc_call")) {
 		pa_source *s = data->source;
-		pa_log_info ("Suspend source immediately for hostless usecases!");
-		pa_source_suspend(s, true, PA_SUSPEND_IDLE );
+		pa_log_info("Suspend source immediately for hostless usecases!");
+		pa_source_suspend(s, true, PA_SUSPEND_IDLE);
 	}
 
 	return PA_HOOK_OK;
