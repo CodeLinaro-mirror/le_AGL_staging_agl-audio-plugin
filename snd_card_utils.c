@@ -266,7 +266,7 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_put_cb (void *hook_data,
 	if (err < 0)
 		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
 
-	if (pa_streq(role, "hfp_wb_uplink") || pa_streq(role, "hfp_uplink"))
+	if ((role != NULL) && (pa_streq(role, "hfp_wb_uplink") || pa_streq(role, "hfp_uplink")))
 		agl_snd_card_utils_mixer_set_volume(bt_init_volume, hfp_volume_ctl_name);
 
 	return PA_HOOK_OK;
