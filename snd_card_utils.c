@@ -45,6 +45,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define DEFAULT_SOURCE_USECASE "Record"
 #define TOTAL_INIT_RETRIES 10
 #define IDENTIFIER_LEN 32 /* Define enough buffer for identifier checking */
+#define HFP_ASM_DOWN 36
 
 /*************************************************************************/
 /*                  STATIC STRUCTURE DECLARATIONS                        */
@@ -55,7 +56,7 @@ static agl_audio_usecasemap_node *usecasemap_list_head = NULL;
 static agl_snd_card_utils_hooks pa_hooks;
 static char current_use_case_verb[128] = SND_USE_CASE_VERB_INACTIVE;
 static bool current_use_case_verb_active = false;
-static char hfp_volume_ctl_name[] = "PRI AUXPCM LOOPBACK Volume";
+static char hfp_volume_ctl_name[] = "Playback 36 Volume";
 
 static char identifier_verb[IDENTIFIER_LEN] = "_verb";
 static char identifier_enamods[IDENTIFIER_LEN] = "_enamods";
@@ -265,6 +266,9 @@ static pa_hook_result_t agl_snd_card_utils_sink_input_put_cb (void *hook_data,
 	if (err < 0)
 		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
 
+	if ((role != NULL) && (pa_streq(role, "hfp_wb_uplink") || pa_streq(role, "hfp_uplink")))
+		agl_snd_card_utils_mixer_set_volume(bt_init_volume, hfp_volume_ctl_name);
+
 	return PA_HOOK_OK;
 }
 
@@ -297,9 +301,6 @@ static pa_hook_result_t agl_snd_card_utils_source_output_put_cb (void *hook_data
 	err = agl_snd_utils_activate_verb(u, ucm_verb);
 	if (err < 0)
 		pa_log_error("%s error: ucm_verb=%s", __FUNCTION__, ucm_verb);
-
-	if (!strncmp(ucm_verb, "Hfp_wb", strlen("Hfp_wb")) || !strncmp(ucm_verb, "Hfp", strlen("Hfp")))
-		agl_snd_card_utils_mixer_set_volume(bt_init_volume, hfp_volume_ctl_name);
 
 	return PA_HOOK_OK;
 }
@@ -557,6 +558,7 @@ static void agl_snd_card_utils_mixer_set_volume(int volume, const char *ctl_name
 
 	snd_ctl_elem_id_set_interface(id, SND_CTL_ELEM_IFACE_MIXER);
 	snd_ctl_elem_id_set_name(id, ctl_name);
+	snd_ctl_elem_id_set_device(id, HFP_ASM_DOWN);
 
 	snd_ctl_elem_value_set_id(control, id);
 	if ((err = snd_ctl_elem_read(handle, control)) < 0) {
