@@ -1,7 +1,7 @@
 /***
 snd_card_utils.c -- providing ucm support for agl-audio-plugin
 
-Copyright (c) 2016, The Linux Foundation. All rights reserved.
+Copyright (c) 2016-2021 The Linux Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -645,6 +645,8 @@ int agl_snd_card_utils_init (struct userdata *u)
 	char card_name[256] = "sa8295-adp-star-snd-card";
 #elif defined PLATFORM_MSMSTEPPE
 	char card_name[256] = "sa6155-adp-star-snd-card";
+#elif defined PLATFORM_MSMMAKENAI3
+    char card_name[256] = "gvmauto8295-adp-star-snd-card";
 #else
 	char card_name[256] = "sa8155-adp-star-snd-card";
 #endif
@@ -739,6 +741,7 @@ int agl_snd_card_utils_init (struct userdata *u)
 		source_prop_node = source_prop_node->next;
 	}
 
+#ifndef ENABLE_AR
 	/* Activate verbs again before sink/source suspend */
 	const char *verb = "HiFi";
 	err = agl_snd_utils_activate_verb(u, verb);
@@ -750,6 +753,7 @@ int agl_snd_card_utils_init (struct userdata *u)
 	err |= agl_snd_utils_activate_verb(u, verb);
 	verb = "Icc_call";
 	err |= agl_snd_utils_activate_verb(u, verb);
+#endif
 	if (err)
 		pa_log_error("%s Init verb fail with err = %d", __FUNCTION__, err);
 
