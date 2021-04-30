@@ -32,7 +32,9 @@ if (GVM_TYPE)
 	SET(extra_source_gvm "agl_vapm.c")
 endif()
 
-if (TARGET_BOARD_PLATFORM STREQUAL "sa6155")
+if (TARGET_BOARD_PLATFORM STREQUAL "qtiquingvm8295")
+        add_definitions("-DPLATFORM_MSMMAKENA")
+elseif (TARGET_BOARD_PLATFORM STREQUAL "sa6155")
         add_definitions("-DPLATFORM_MSMSTEPPE")
 else ()
         add_definitions("-DPLATFORM_MSMNILE")
@@ -43,15 +45,12 @@ FIND_LIBRARY(ALSA_LIBS asound)
 link_libraries(${ALSA_LIBS})
 
 PKG_CHECK_MODULES(dependencies REQUIRED json-c pulseaudio-module-devel)
+PKG_GET_VARIABLE(plugin_install_dir pulseaudio-module-devel modlibexecdir)
 
 ADD_DEFINITIONS(${dependencies_CFLAGS})
 SET(include_dirs ${INCLUDE_DIRS} ${dependencies_INCLUDE_DIRS})
 SET(link_libraries ${LINK_LIBRARIES} ${dependencies_LIBRARIES})
 STRING(REGEX REPLACE ";" " " link_flags "${dependencies_LDFLAGS}" "")
-
-SET(PULSE_PV "12.2" CACHE STRING "PulseAudio version")
-SET(plugin_install_dir ${CMAKE_INSTALL_LIBDIR}/pulse-${PULSE_PV}/modules)
-
 ############################################################
 
 ADD_LIBRARY(agl-audio-plugin MODULE module.c audiomgr.c classify.c config.c discover.c loopback.c node.c router.c snd_card_utils.c socketif.c switch.c tracker.c utils.c zone.c ${extra_source_gvm} pulseaudio-agl.cfg)

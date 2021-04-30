@@ -641,7 +641,9 @@ int agl_snd_card_utils_init (struct userdata *u)
 {
 	int num_verbs, retry_cnt, i, err = 0;
 	bool snd_card_found = false;
-#ifdef PLATFORM_MSMSTEPPE
+#ifdef PLATFORM_MSMMAKENA
+	char card_name[256] = "sa8295-adp-star-snd-card";
+#elif defined PLATFORM_MSMSTEPPE
 	char card_name[256] = "sa6155-adp-star-snd-card";
 #else
 	char card_name[256] = "sa8155-adp-star-snd-card";
