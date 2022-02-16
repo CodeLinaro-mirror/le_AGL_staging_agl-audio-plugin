@@ -34,6 +34,8 @@ endif()
 
 if (TARGET_BOARD_PLATFORM STREQUAL "qtiquingvm8295")
         add_definitions("-DPLATFORM_MSMMAKENA")
+elseif (TARGET_BOARD_PLATFORM STREQUAL "sa8295")
+        add_definitions("-DPLATFORM_MSMMAKENA")
 elseif (TARGET_BOARD_PLATFORM STREQUAL "sa6155")
         add_definitions("-DPLATFORM_MSMSTEPPE")
 else ()
