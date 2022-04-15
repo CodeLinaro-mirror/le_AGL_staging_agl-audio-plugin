@@ -3,6 +3,7 @@
  * (forked from "module-murphy-ivi" - https://github.com/otcshare )
  * Copyright (c) 2012, Intel Corporation.
  * Copyright (c) 2016, IoT.bzh
+ * Copyright (c) 2016-2017, 2021 The Linux Foundation. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms and conditions of the GNU Lesser General Public License,
@@ -53,9 +54,12 @@ $ pactl load-module mypamodule
 #endif
 
 #ifndef DEFAULT_CONFIG_FILE
+#ifdef ENABLE_AR
+#define DEFAULT_CONFIG_FILE "pulseaudio-agl-ar.cfg"
+#else
 #define DEFAULT_CONFIG_FILE "pulseaudio-agl.cfg"
 #endif
-
+#endif
 
  /* VALID ARGUMENTS */
 

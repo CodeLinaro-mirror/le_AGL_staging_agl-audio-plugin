@@ -38,9 +38,16 @@ elseif (TARGET_BOARD_PLATFORM STREQUAL "sa8295")
         add_definitions("-DPLATFORM_MSMMAKENA")
 elseif (TARGET_BOARD_PLATFORM STREQUAL "sa6155")
         add_definitions("-DPLATFORM_MSMSTEPPE")
+elseif (TARGET_BOARD_PLATFORM STREQUAL "qtigvmi3")
+        add_definitions("-DPLATFORM_MSMMAKENAI3")
 else ()
         add_definitions("-DPLATFORM_MSMNILE")
 endif()
+
+if (AUDIO_ARCH STREQUAL "audio_reach")
+add_definitions("-DENABLE_AR")
+endif()
+
 ###########################################################################
 
 FIND_LIBRARY(ALSA_LIBS asound)
@@ -63,5 +70,10 @@ SET_TARGET_PROPERTIES(agl-audio-plugin PROPERTIES PREFIX ""
 
 INSTALL(TARGETS agl-audio-plugin
         LIBRARY DESTINATION ${plugin_install_dir})
+if (AUDIO_ARCH STREQUAL "audio_reach")
+        INSTALL(FILES pulseaudio-agl-ar.cfg
+        DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/pulse)
+else ()
 INSTALL(FILES pulseaudio-agl.cfg
         DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/pulse)
+endif()
