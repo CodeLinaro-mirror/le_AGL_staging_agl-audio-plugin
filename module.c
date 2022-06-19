@@ -61,7 +61,9 @@ $ pactl load-module mypamodule
 #endif
 #endif
 
- /* VALID ARGUMENTS */
+PA_MODULE_VERSION(PACKAGE_VERSION);
+
+/* VALID ARGUMENTS */
 
 static const char* const valid_modargs[] = {
 	"config_dir",

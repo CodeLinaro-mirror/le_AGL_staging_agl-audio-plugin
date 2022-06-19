@@ -9,6 +9,7 @@ SET(PROJECT_PRETTY_NAME "AGL Audio PulseAudio Policy Plugin")
 SET(PROJECT_DESCRIPTION "AGL PulseAudio plugin, forked from module-murphy-ivi")
 SET(PROJECT_VERSION "0.1")
 SET(PROJECT_URL "https://github.com/Tarnyko/sample-policy-plugin")
+set(PACKAGE_VERSION "${PULSEAUDIO_VERSION}")
 
 INCLUDE(FindPkgConfig)
 INCLUDE(GNUInstallDirs)
