@@ -73,6 +73,7 @@ static int agl_snd_utils_get_ucm_sound_card_name(char *snd_card_name)
 	int err = -PA_ERR_NOENTITY;
 	char snd_card_info[200];
 	char *snd_card_info_parse = NULL;
+	char *card_name = NULL;
 
 	if ((fp = fopen("/proc/asound/cards", "r")) == NULL ){
 		pa_log_info("Cannot open /proc/asound/cards file to get sound card info");
@@ -94,12 +95,13 @@ static int agl_snd_utils_get_ucm_sound_card_name(char *snd_card_name)
 			if ((fgets(snd_card_info, sizeof(snd_card_info), fp) != NULL)){
 				char * tmp = NULL;/* We will not be calling strtok_r anymore so it's fine to define
 								   * tmp within the if block */
-				snd_card_name = strtok_r(snd_card_info, "[:] \n", &tmp);
+				card_name = strtok_r(snd_card_info, "[:] \n", &tmp);
 			}
 			else{
 				pa_log_info("Unable to read second line of cards info");
 			}
-			pa_log_info("Found matching card %s", snd_card_name);
+			pa_log_info("Found matching card %s", card_name);
+			strlcpy(snd_card_name, card_name, strlen(card_name)+1);
 			err = PA_OK;
 			goto get_ucm_sound_card_name_end;
 		}
