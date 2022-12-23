@@ -80,11 +80,25 @@ static int agl_snd_utils_get_ucm_sound_card_name(char *snd_card_name)
 		goto get_ucm_sound_card_name_end;
 	}
 
+	/* Example of data read from /proc/asound/cards: */
+	/* card-id [dummyidpsndcard]: dummy-idp-variant-snd - dummy-idp-variant-snd-card\n*/
+	/*                            dummy-idp-variant-snd-card\n*/
+
 	if ((fgets(snd_card_info, sizeof(snd_card_info), fp) != NULL)) {
 		pa_log_info("Found cards %s", snd_card_info);
 
 		snd_card_info_parse = strstr(snd_card_info, snd_card_name);
 		if (snd_card_info_parse && !strncmp(snd_card_info_parse, snd_card_name, strlen(snd_card_name))){
+			/* Parse the second line to directly get the snd card information for gvmauto variants,
+			 * This is needed since the snd_card_name doesn't contain the variant information */
+			if ((fgets(snd_card_info, sizeof(snd_card_info), fp) != NULL)){
+				char * tmp = NULL;/* We will not be calling strtok_r anymore so it's fine to define
+								   * tmp within the if block */
+				snd_card_name = strtok_r(snd_card_info, "[:] \n", &tmp);
+			}
+			else{
+				pa_log_info("Unable to read second line of cards info");
+			}
 			pa_log_info("Found matching card %s", snd_card_name);
 			err = PA_OK;
 			goto get_ucm_sound_card_name_end;
@@ -643,10 +657,12 @@ int agl_snd_card_utils_init (struct userdata *u)
 	bool snd_card_found = false;
 #ifdef PLATFORM_MSMMAKENA
 	char card_name[256] = "sa8295-adp-star-snd-card";
+#elif defined PLATFORM_LEMANS
+	char card_name[256] = "sa8255-adp-star-snd-card";
 #elif defined PLATFORM_MSMSTEPPE
 	char card_name[256] = "sa6155-adp-star-snd-card";
 #elif defined PLATFORM_MSMMAKENAI3
-    char card_name[256] = "gvmauto8295-adp-star-snd-card";
+	char card_name[256] = "gvmauto";
 #else
 	char card_name[256] = "sa8155-adp-star-snd-card";
 #endif
