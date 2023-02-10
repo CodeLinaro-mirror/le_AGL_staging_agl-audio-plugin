@@ -45,8 +45,19 @@ $ pactl load-module mypamodule
 #include "router.h"			/* for "struct agl_router" */
 #include "discover.h"			/* for "struct agl_discover" */
 #include "tracker.h"			/* for "struct agl_tracker" */
+#include <pthread.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <ctype.h>
+#include <stdlib.h>
 #ifdef ENABLE_VAPM
 #include "agl_vapm.h"
+#endif
+
+#include <linux/version.h>
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
+#define KERNEL_515
 #endif
 
 #ifndef DEFAULT_CONFIG_DIR
@@ -75,6 +86,121 @@ static const char* const valid_modargs[] = {
 	NULL
 };
 
+#define CARD_STATUS_NONE   -1
+#define CARD_STATUS_OFFLINE 0
+#define CARD_STATUS_ONLINE  1
+pthread_t thread;
+
+void pa__done (pa_module *m);
+int pa__init (pa_module *m);
+
+void *work_thread(void *arg){
+    FILE *fp;
+    char *sndcard_state = "";
+	int status = CARD_STATUS_NONE;
+	int pre_status = CARD_STATUS_ONLINE;
+	struct stat buf;
+	void* hook_data;
+	void* slot_data;
+	void* call_data;
+#ifdef KERNEL_515
+	char scan_buf[10];
+    int card_status = 0;
+	fp = open("/sys/kernel/snd_card/card_state", O_RDONLY);
+#else
+	fp = open("/proc/asound/card0/state", O_RDONLY);
+#endif
+	if (fp < 0){
+        pa_log("Failed to open snd card ");
+		goto fail;
+	}
+
+    pa_module * m = (pa_module *)arg;
+    while (1) {
+#ifdef KERNEL_515
+        pa_log("KERNEL_515");
+        memset(scan_buf ,0 ,sizeof(scan_buf));
+        read(fp, scan_buf, 10);
+        lseek(fp, 0L, SEEK_SET);
+        sscanf(scan_buf, "%d", &card_status);
+
+        pa_log("card status %d\n",card_status);
+        if (card_status == 0) {
+            status = CARD_STATUS_OFFLINE;
+        } else if (card_status == 1) {
+            status = CARD_STATUS_ONLINE;
+        } else {
+            pa_log_info("unknown state, %d", status);
+        }
+#else
+        if (fstat(fp, &buf) < 0) {
+            pa_log("Sound card file fstat wrong");
+            goto fail;
+        }
+
+        off_t pos = lseek(fp, 0, SEEK_CUR);
+        off_t avail = buf.st_size - pos;
+        if (avail <= 0) {
+            pa_log( "avail ERROR%ld", avail);
+            goto fail;
+        }
+
+        sndcard_state = (char *)calloc(avail+1, sizeof(char));
+        if (!sndcard_state) {
+            pa_log("calloc fail");
+            goto fail;
+        }
+        ssize_t bytes = read(fp, sndcard_state, avail);
+        if (bytes <= 0){
+            pa_log("read fail, bytes = %d", bytes);
+            goto fail;
+        }
+
+        while (bytes && isspace(*(sndcard_state+bytes-1))) {
+            *(sndcard_state + bytes - 1) = '\0';
+            --bytes;
+        }
+        lseek(fp, 0, SEEK_SET);
+
+        if (strstr(sndcard_state, "OFFLINE")) {
+            status = CARD_STATUS_OFFLINE;
+        } else if (strstr(sndcard_state, "ONLINE")) {
+            status = CARD_STATUS_ONLINE;
+        } else {
+            pa_log_info("unknown state, %d", status);
+        }
+#endif
+        if (status == pre_status) {
+            /* nothing change,,no action*/
+        } else if (status == CARD_STATUS_OFFLINE) {
+            //ssr down. need stop current stream
+            pa_log_info("sound card status change to offline");
+            pre_status = status;
+            pa__done (m);
+        } else if (status == CARD_STATUS_ONLINE) {
+            pa_log_info("sound card status change to online");
+            pre_status = status;
+            pa__init (m);
+        }
+        usleep(100000);
+    }
+
+fail:
+   pthread_exit(0);
+}
+
+int thread_for_ssr(pa_module *m){
+
+    /* Create workerThread for snd card state reading */
+    int ret = 0 ;
+	pa_log ("Enter pthread_create");
+	ret = pthread_create(&thread, (const pthread_attr_t *) NULL,
+                                  work_thread, (void*)m);
+	if (ret) {
+        pa_log_info("Failed to create worker thread for snd card %d",ret);
+    }
+    return ret;
+}
  /* INITIALIZATION FUNCTION */
 
 int pa__init (pa_module *m)
@@ -146,6 +272,13 @@ int pa__init (pa_module *m)
 	agl_vapm_create_fe_service (u);
 #endif
 	 /* end */
+
+	//start threadloop to monitor soundcard, when offline call unlink
+
+	int ret = thread_for_ssr(m);
+	if (ret !=0 )
+		pa_log ("Error ret = %d",ret);
+
 	pa_modargs_free (ma);
 
 	return 0;
@@ -175,5 +308,5 @@ void pa__done (pa_module *m)
 		agl_snd_card_utils_done (u);
 		pa_xfree (u->nsnam);
 		pa_xfree (u);
-	}	
+	}
 }
