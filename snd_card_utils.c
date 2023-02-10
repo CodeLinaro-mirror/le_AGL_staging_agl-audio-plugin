@@ -41,6 +41,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <alsa/use-case.h> /* for UCM */
 #include <alsa/asoundlib.h>
 
+#define INITIAL_USECASE "Dummy"
 #define DEFAULT_SINK_USECASE "HiFi"
 #define DEFAULT_SOURCE_USECASE "Record"
 #define TOTAL_INIT_RETRIES 10
@@ -758,6 +759,15 @@ int agl_snd_card_utils_init (struct userdata *u)
 		agl_snd_card_utils_add_source(u, source_prop_node);
 		source_prop_node = source_prop_node->next;
 	}
+
+#ifdef ENABLE_AR
+	/* Active INITIAL_USECASE (Dummy) */
+	err = agl_snd_utils_activate_verb(u, INITIAL_USECASE);
+	if (err < 0) {
+		pa_log_info("init usecase failed with err = %d", err);
+		goto end;
+	}
+#endif
 
 #ifndef ENABLE_AR
 	/* Activate verbs again before sink/source suspend */
