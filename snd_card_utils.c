@@ -41,6 +41,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <alsa/use-case.h> /* for UCM */
 #include <alsa/asoundlib.h>
 
+#define INITIAL_USECASE "Dummy"
 #define DEFAULT_SINK_USECASE "HiFi"
 #define DEFAULT_SOURCE_USECASE "Record"
 #define TOTAL_INIT_RETRIES 10
@@ -73,6 +74,7 @@ static int agl_snd_utils_get_ucm_sound_card_name(char *snd_card_name)
 	int err = -PA_ERR_NOENTITY;
 	char snd_card_info[200];
 	char *snd_card_info_parse = NULL;
+	char *card_name = NULL;
 
 	if ((fp = fopen("/proc/asound/cards", "r")) == NULL ){
 		pa_log_info("Cannot open /proc/asound/cards file to get sound card info");
@@ -80,12 +82,27 @@ static int agl_snd_utils_get_ucm_sound_card_name(char *snd_card_name)
 		goto get_ucm_sound_card_name_end;
 	}
 
+	/* Example of data read from /proc/asound/cards: */
+	/* card-id [dummyidpsndcard]: dummy-idp-variant-snd - dummy-idp-variant-snd-card\n*/
+	/*                            dummy-idp-variant-snd-card\n*/
+
 	if ((fgets(snd_card_info, sizeof(snd_card_info), fp) != NULL)) {
 		pa_log_info("Found cards %s", snd_card_info);
 
 		snd_card_info_parse = strstr(snd_card_info, snd_card_name);
 		if (snd_card_info_parse && !strncmp(snd_card_info_parse, snd_card_name, strlen(snd_card_name))){
-			pa_log_info("Found matching card %s", snd_card_name);
+			/* Parse the second line to directly get the snd card information for gvmauto variants,
+			 * This is needed since the snd_card_name doesn't contain the variant information */
+			if ((fgets(snd_card_info, sizeof(snd_card_info), fp) != NULL)){
+				char * tmp = NULL;/* We will not be calling strtok_r anymore so it's fine to define
+								   * tmp within the if block */
+				card_name = strtok_r(snd_card_info, "[:] \n", &tmp);
+			}
+			else{
+				pa_log_info("Unable to read second line of cards info");
+			}
+			pa_log_info("Found matching card %s", card_name);
+			strlcpy(snd_card_name, card_name, strlen(card_name)+1);
 			err = PA_OK;
 			goto get_ucm_sound_card_name_end;
 		}
@@ -648,7 +665,7 @@ int agl_snd_card_utils_init (struct userdata *u)
 #elif defined PLATFORM_MSMSTEPPE
 	char card_name[256] = "sa6155-adp-star-snd-card";
 #elif defined PLATFORM_MSMMAKENAI3
-	char card_name[256] = "gvmauto8295-adp-star-snd-card";
+	char card_name[256] = "gvmauto";
 #else
 	char card_name[256] = "sa8155-adp-star-snd-card";
 #endif
@@ -742,6 +759,15 @@ int agl_snd_card_utils_init (struct userdata *u)
 		agl_snd_card_utils_add_source(u, source_prop_node);
 		source_prop_node = source_prop_node->next;
 	}
+
+#ifdef ENABLE_AR
+	/* Active INITIAL_USECASE (Dummy) */
+	err = agl_snd_utils_activate_verb(u, INITIAL_USECASE);
+	if (err < 0) {
+		pa_log_info("init usecase failed with err = %d", err);
+		goto end;
+	}
+#endif
 
 #ifndef ENABLE_AR
 	/* Activate verbs again before sink/source suspend */

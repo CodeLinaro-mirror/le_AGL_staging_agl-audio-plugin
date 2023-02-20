@@ -41,7 +41,7 @@ elseif (TARGET_BOARD_PLATFORM STREQUAL "lemans")
         add_definitions("-DPLATFORM_LEMANS")
 elseif (TARGET_BOARD_PLATFORM STREQUAL "sa6155")
         add_definitions("-DPLATFORM_MSMSTEPPE")
-elseif (TARGET_BOARD_PLATFORM STREQUAL "quin-gvm-gen4")
+elseif (TARGET_BOARD_PLATFORM STREQUAL "quin-gvm-gen4" OR TARGET_BOARD_PLATFORM STREQUAL "quin-gvm-gen4-2")
         add_definitions("-DPLATFORM_MSMMAKENAI3")
 else ()
         add_definitions("-DPLATFORM_MSMNILE")
@@ -80,3 +80,13 @@ else ()
 INSTALL(FILES pulseaudio-agl.cfg
         DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/pulse)
 endif()
+
+# Use GLIB for strlcpy
+pkg_check_modules(GLIB_PKG glib-2.0)
+set ( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DUSE_GLIB" )
+set ( CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -lglib-2.0" )
+target_include_directories(agl-audio-plugin PUBLIC ${GLIB_PKG_INCLUDE_DIRS})
+include_directories(${GLIB_PKG_INCLUDE_DIRS})
+target_link_libraries(agl-audio-plugin glib-2.0)
+
+add_definitions(-Dstrlcpy=g_strlcpy -include glib.h)
