@@ -55,7 +55,7 @@ $ pactl load-module mypamodule
 #include "agl_vapm.h"
 #endif
 
-#include <linux/version.h>
+#include <linux-msm/linux/version.h>
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
 #define KERNEL_515
 #endif
@@ -118,13 +118,11 @@ void *work_thread(void *arg){
     pa_module * m = (pa_module *)arg;
     while (1) {
 #ifdef KERNEL_515
-        pa_log("KERNEL_515");
         memset(scan_buf ,0 ,sizeof(scan_buf));
         read(fp, scan_buf, 10);
         lseek(fp, 0L, SEEK_SET);
         sscanf(scan_buf, "%d", &card_status);
 
-        pa_log("card status %d\n",card_status);
         if (card_status == 0) {
             status = CARD_STATUS_OFFLINE;
         } else if (card_status == 1) {
