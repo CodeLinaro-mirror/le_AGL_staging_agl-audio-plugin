@@ -97,12 +97,17 @@ static int agl_snd_utils_get_ucm_sound_card_name(char *snd_card_name)
 				char * tmp = NULL;/* We will not be calling strtok_r anymore so it's fine to define
 								   * tmp within the if block */
 				card_name = strtok_r(snd_card_info, "[:] \n", &tmp);
+                                if (card_name == NULL) {
+				    pa_log_info("Unable to read second line of cards info");
+			            err = -PA_ERR_INVALID;
+			            goto get_ucm_sound_card_name_end;
+                                }
+			        pa_log_info("Found matching card %s", card_name);
+			        strlcpy(snd_card_name, card_name, strlen(card_name)+1);
 			}
 			else{
 				pa_log_info("Unable to read second line of cards info");
 			}
-			pa_log_info("Found matching card %s", card_name);
-			strlcpy(snd_card_name, card_name, strlen(card_name)+1);
 			err = PA_OK;
 			goto get_ucm_sound_card_name_end;
 		}
