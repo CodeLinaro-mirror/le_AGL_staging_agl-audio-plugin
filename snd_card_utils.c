@@ -667,9 +667,11 @@ int agl_snd_card_utils_init (struct userdata *u)
 	char card_name[256] = "sa8295-adp-star-snd-card";
 #elif defined PLATFORM_LEMANS
 	char card_name[256] = "sa8255-adp-star-snd-card";
+#elif defined PLATFORM_MONACO
+        char card_name[256] = "sa7255-adp-star-snd-card";
 #elif defined PLATFORM_MSMSTEPPE
 	char card_name[256] = "sa6155-adp-star-snd-card";
-#elif defined PLATFORM_MSMMAKENAI3
+#elif defined PLATFORM_GVM
 	char card_name[256] = "gvmauto";
 #else
 	char card_name[256] = "sa8155-adp-star-snd-card";
