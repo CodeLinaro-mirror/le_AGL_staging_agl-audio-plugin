@@ -42,8 +42,13 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <alsa/asoundlib.h>
 
 #define INITIAL_USECASE "Dummy"
+#ifdef ENABLE_AR
+#define DEFAULT_SINK_USECASE "HiFi_Pull"
+#define DEFAULT_SOURCE_USECASE "Record_Push"
+#else
 #define DEFAULT_SINK_USECASE "HiFi"
 #define DEFAULT_SOURCE_USECASE "Record"
+#endif
 #define TOTAL_INIT_RETRIES 10
 #define IDENTIFIER_LEN 32 /* Define enough buffer for identifier checking */
 #define HFP_ASM_DOWN 36
