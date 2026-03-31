@@ -242,6 +242,30 @@ const char *agl_node_usecase_str (agl_node *node)
 
 	agl_direction direction = node->direction;
 	agl_node_type type = node->type;
+#ifdef ENABLE_AR
+	switch (type) {
+		case agl_player:
+			return "HiFi_Pull";
+		case agl_recorder:
+			return "Record_Push";
+		case agl_navigator:
+			return "Navigation_Pull";
+		case agl_hfp_wb_downlink:
+		case agl_hfp_wb_uplink:
+			return "Hfp_wb";
+		case agl_hfp_downlink:
+		case agl_hfp_uplink:
+			return "Hfp";
+		case agl_sdars_tuner_local_amp:
+			return "SDARS Tuner Local AMP";
+		case agl_voice_ecns:
+			return "Voice_ECNS";
+		case agl_icc_call:
+			return "Icc_call";
+		default:
+			return NULL;
+	}
+#else
 	switch (type) {
 		case agl_player:
 			return "HiFi";
@@ -264,6 +288,7 @@ const char *agl_node_usecase_str (agl_node *node)
 		default:
 			return NULL;
 	}
+#endif
 }
 
 agl_node *agl_node_get_from_data (struct userdata *u, agl_direction type, void *data)
