@@ -669,6 +669,8 @@ int agl_snd_card_utils_init (struct userdata *u)
 	char card_name[256] = "sa8255-adp-star-snd-card";
 #elif defined PLATFORM_MONACO
         char card_name[256] = "sa7255-adp-star-snd-card";
+#elif defined PLATFORM_GVMGEN5
+	char card_name[256] = "virtio_snd";
 #elif defined PLATFORM_MSMSTEPPE
 	char card_name[256] = "sa6155-adp-star-snd-card";
 #elif defined PLATFORM_GVM
@@ -767,7 +769,7 @@ int agl_snd_card_utils_init (struct userdata *u)
 		source_prop_node = source_prop_node->next;
 	}
 
-#ifdef ENABLE_AR
+#if defined(ENABLE_AR) || defined(ENABLE_AWE)
 	/* Active INITIAL_USECASE (Dummy) */
 	err = agl_snd_utils_activate_verb(u, INITIAL_USECASE);
 	if (err < 0) {
@@ -776,7 +778,7 @@ int agl_snd_card_utils_init (struct userdata *u)
 	}
 #endif
 
-#ifndef ENABLE_AR
+#if !defined(ENABLE_AR) && !defined(ENABLE_AWE)
 	/* Activate verbs again before sink/source suspend */
 	const char *verb = "HiFi";
 	err = agl_snd_utils_activate_verb(u, verb);

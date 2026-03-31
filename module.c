@@ -56,6 +56,8 @@ $ pactl load-module mypamodule
 #ifndef DEFAULT_CONFIG_FILE
 #ifdef ENABLE_AR
 #define DEFAULT_CONFIG_FILE "pulseaudio-agl-ar.cfg"
+#elif defined(ENABLE_AWE)
+#define DEFAULT_CONFIG_FILE "pulseaudio-agl-awe.cfg"
 #else
 #define DEFAULT_CONFIG_FILE "pulseaudio-agl.cfg"
 #endif

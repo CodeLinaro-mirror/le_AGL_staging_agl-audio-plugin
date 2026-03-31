@@ -41,6 +41,8 @@ elseif (TARGET_BOARD_PLATFORM STREQUAL "lemans")
         add_definitions("-DPLATFORM_LEMANS")
 elseif (TARGET_BOARD_PLATFORM STREQUAL "monaco")
 	add_definitions("-DPLATFORM_MONACO")
+elseif (TARGET_BOARD_PLATFORM STREQUAL "gvm-gen5")
+	add_definitions("-DPLATFORM_GVMGEN5")
 elseif (TARGET_BOARD_PLATFORM STREQUAL "sa6155")
         add_definitions("-DPLATFORM_MSMSTEPPE")
 elseif (TARGET_BOARD_PLATFORM STREQUAL "quin-gvm-gen4" OR TARGET_BOARD_PLATFORM STREQUAL "quin-gvm-gen4-2" OR TARGET_BOARD_PLATFORM STREQUAL "quin-gvm-gen4-5" OR TARGET_BOARD_PLATFORM STREQUAL "quin-gvm-lemans" OR TARGET_BOARD_PLATFORM STREQUAL "quin-gvm-monaco")
@@ -53,6 +55,9 @@ if (AUDIO_ARCH STREQUAL "audio_reach")
 add_definitions("-DENABLE_AR")
 endif()
 
+if (AUDIO_ARCH STREQUAL "audio_awe")
+add_definitions("-DENABLE_AWE")
+endif()
 ###########################################################################
 
 FIND_LIBRARY(ALSA_LIBS asound)
@@ -77,6 +82,9 @@ INSTALL(TARGETS agl-audio-plugin
         LIBRARY DESTINATION ${plugin_install_dir})
 if (AUDIO_ARCH STREQUAL "audio_reach")
         INSTALL(FILES pulseaudio-agl-ar.cfg
+        DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/pulse)
+elseif (AUDIO_ARCH STREQUAL "audio_awe")
+        INSTALL(FILES pulseaudio-agl-awe.cfg
         DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/pulse)
 else ()
 INSTALL(FILES pulseaudio-agl.cfg
