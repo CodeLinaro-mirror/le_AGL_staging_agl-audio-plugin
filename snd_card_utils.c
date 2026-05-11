@@ -895,6 +895,12 @@ agl_ucm_type agl_ucm_type_from_str (const char *str)
 		type = agl_ucm_voice_ecns;
 	else if (pa_streq (str, "Icc_call"))
 		type = agl_ucm_icc_call;
+	else if (pa_streq (str, "HiFi_Pull"))
+		type = agl_ucm_hifi_pull;
+	else if (pa_streq (str, "Record_Push"))
+		type = agl_ucm_record_push;
+	else if (pa_streq (str, "Navigation_Pull"))
+		type = agl_ucm_navigation_pull;
 	else
 		type = agl_ucm_type_unknown;
 
