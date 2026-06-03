@@ -172,6 +172,9 @@ typedef enum  agl_ucm_type {
        agl_ucm_sdars_tuner_local_amp,
        agl_ucm_voice_ecns,
        agl_ucm_icc_call,
+       agl_ucm_hifi_pull,
+       agl_ucm_record_push,
+       agl_ucm_navigation_pull,
        agl_ucm_type_end,
 } agl_ucm_type;
 #define AGL_UCM_MAX (agl_ucm_type_end)
