@@ -674,6 +674,8 @@ int agl_snd_card_utils_init (struct userdata *u)
 	char card_name[256] = "sa8255-adp-star-snd-card";
 #elif defined PLATFORM_MONACO
         char card_name[256] = "sa7255-adp-star-snd-card";
+#elif defined PLATFORM_GVMGEN4-5
+	char card_name[256] = "virtio_snd";
 #elif defined PLATFORM_GVMGEN5
 	char card_name[256] = "virtio_snd";
 #elif defined PLATFORM_MSMSTEPPE
