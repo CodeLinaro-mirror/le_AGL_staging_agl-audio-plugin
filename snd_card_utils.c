@@ -42,8 +42,13 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <alsa/asoundlib.h>
 
 #define INITIAL_USECASE "Dummy"
+#ifdef ENABLE_AR
+#define DEFAULT_SINK_USECASE "HiFi_Pull"
+#define DEFAULT_SOURCE_USECASE "Record_Push"
+#else
 #define DEFAULT_SINK_USECASE "HiFi"
 #define DEFAULT_SOURCE_USECASE "Record"
+#endif
 #define TOTAL_INIT_RETRIES 10
 #define IDENTIFIER_LEN 32 /* Define enough buffer for identifier checking */
 #define HFP_ASM_DOWN 36
@@ -669,6 +674,8 @@ int agl_snd_card_utils_init (struct userdata *u)
 	char card_name[256] = "sa8255-adp-star-snd-card";
 #elif defined PLATFORM_MONACO
         char card_name[256] = "sa7255-adp-star-snd-card";
+#elif defined PLATFORM_GVMGEN4-5
+	char card_name[256] = "virtio_snd";
 #elif defined PLATFORM_GVMGEN5
 	char card_name[256] = "virtio_snd";
 #elif defined PLATFORM_MSMSTEPPE
@@ -895,6 +902,12 @@ agl_ucm_type agl_ucm_type_from_str (const char *str)
 		type = agl_ucm_voice_ecns;
 	else if (pa_streq (str, "Icc_call"))
 		type = agl_ucm_icc_call;
+	else if (pa_streq (str, "HiFi_Pull"))
+		type = agl_ucm_hifi_pull;
+	else if (pa_streq (str, "Record_Push"))
+		type = agl_ucm_record_push;
+	else if (pa_streq (str, "Navigation_Pull"))
+		type = agl_ucm_navigation_pull;
 	else
 		type = agl_ucm_type_unknown;
 
