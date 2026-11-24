@@ -223,6 +223,10 @@ int agl_router_mix_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node,
 	return 1;
 }
 
+#ifndef PA_STREAM_EVENT_RIGHT_LOST
+#define PA_STREAM_EVENT_RIGHT_LOST "right-lost"
+#endif
+
 int agl_router_switchoff_effect (struct userdata *u, agl_rtgroup *rtg, agl_node *node, bool new)
 {
 	pa_core *core;
